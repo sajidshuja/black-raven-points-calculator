@@ -15,7 +15,14 @@
   <input type="number" id="finishes">
   <br><br>
 
-  <button>Calculate</button>
+  <button onclick="calculate()">Calculate</button>
   <p id="result">Total Points: 0</p>
-</body>
+<script>
+function calculate() {
+  let placement = Number(document.getElementById("placement").value);
+  let finishes = Number(document.getElementById("finishes").value);
+  let total = placement + finishes;
+  document.getElementById("result").innerText = "Total Points: " + total;
+}
+</script></body>
 </html>
