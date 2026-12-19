@@ -113,13 +113,10 @@ function preprocess(file) {
 
 function parsePlayers(text) {
   const players = [];
-  const lines = text.split("\n");
-  for (const line of lines) {
-    const m = line.match(/(.+?)\s+(\d+)\s*f\w{3,8}/i);
-    if (m) {
-      const name = m[1].replace(/[^A-Za-z0-9xX _.\-]/g, "").trim();
-      if (name.length >= 2) players.push({ name: name, finishes: Number(m[2]) });
-    }
+  const re = /([A-Za-z][A-Za-z0-9xX]{2,}(?:[ _.\-][A-Za-z0-9]+)?)\s*[/|]?\s*(\d{1,2})\s*(?:f\w{3,8}|e\w{6,12})/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    players.push({ name: m[1].trim(), finishes: Number(m[2]) });
   }
   return players;
 }
