@@ -116,7 +116,9 @@ function parsePlayers(text) {
   const re = /([A-Za-z][A-Za-z0-9xX]{2,}(?:[ _.\-][A-Za-z0-9]+)?)\s*[/|]?\s*(\d{1,2})\s*(?:f\w{3,8}|e\w{6,12})/gi;
   let m;
   while ((m = re.exec(text)) !== null) {
-    players.push({ name: m[1].trim(), finishes: Number(m[2]) });
+    const nm = m[1].trim();
+    if (!/elimin|finish|himinat|ehminat/i.test(nm) && Number(m[2]) <= 20)
+      players.push({ name: nm, finishes: Number(m[2]) });
   }
   return players;
 }
@@ -138,16 +140,14 @@ function teamPrefix(name) {
 }
 
 function groupTeams(players) {
-  const result = [];
-  for (let i = 0; i < players.length; i += 4) {
-    const group = players.slice(i, i + 4);
-    result.push({
-      team: teamPrefix(group[0].name),
-      rank: result.length + 1,
-      finishes: group.reduce((s, p) => s + p.finishes, 0)
-    });
+  const map = {};
+  const order = [];
+  for (const p of players) {
+    const t = teamPrefix(p.name);
+    if (!map[t]) { map[t] = { team: t, rank: order.length + 1, finishes: 0 }; order.push(t); }
+    map[t].finishes += p.finishes;
   }
-  return result;
+  return order.map(t => map[t]);
 }
 
 function renderTable() {
