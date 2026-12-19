@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLACK RAVEN ESPORTS — AI Points Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  body { background:#000; color:#fff; font-family:Arial, sans-serif; text-align:center; margin:0; padding:20px; }
+  h1 { color:#ffd400; margin-bottom:4px; }
+  h2 { color:#ccc; font-weight:normal; margin-top:0; }
+  .box { max-width:760px; margin:20px auto; background:#111; border:1px solid #333; border-radius:12px; padding:20px; }
+  button { background:#ffd400; color:#000; border:none; padding:12px 24px; font-size:16px; font-weight:bold; border-radius:8px; cursor:pointer; margin:6px; }
+  button:disabled { background:#555; color:#999; cursor:wait; }
+  input[type=file] { color:#fff; margin:10px; }
+  #status { color:#ffd400; min-height:22px; }
+  table { width:100%; border-collapse:collapse; margin-top:16px; }
+  th { background:#ffd400; color:#000; padding:10px; }
+  td { border-bottom:1px solid #333; padding:8px; }
+  td input { width:70px; background:#222; color:#fff; border:1px solid #444; border-radius:6px; padding:6px; text-align:center; }
+  td input.team { width:130px; text-align:left; }
+  .note { color:#999; font-size:14px; }
+  a { color:#ffd400; }
+</style>
+</head>
+<body>
+  <h1>BLACK RAVEN ESPORTS</h1>
+  <h2>AI Points Calculator — BGMI Scrims</h2>
+
+  <div class="box">
+    <p>Match result ke screenshots upload karo.<br>
+    AI har player ke finishes padhkar points table bana dega.</p>
+    <input type="file" id="screenshots" accept="image/*" multiple>
+    <br>
+    <button id="readBtn" onclick="readScreenshots()">Read Screenshots</button>
+    <p id="status"></p>
+    <p class="note">Placement points: #1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7-8 = 1. Har finish = 1 point.<br>
+    Table banne ke baad naam, rank aur finishes check karke theek kar sakte ho.</p>
+  </div>
+
+  <div class="box" id="resultBox" style="display:none">
+    <h2 style="color:#ffd400">Points Table</h2>
+    <table>
+      <thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Total</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <br>
+    <button onclick="sortTable()">Sort by Total</button>
+    <button onclick="copyTable()">Copy Table</button>
+    <p id="copyStatus"></p>
+  </div>
+
+  <p class="note">Built by Sajid Shujaullah, Founder of BLACK RAVEN ESPORTS |
+  <a href="index.html">Simple Calculator</a></p>
+
+<script>
+const placementPoints = {1:10, 2:6, 3:5, 4:4, 5:3, 6:2, 7:1, 8:1};
+let teams = [];
+
+async function readScreenshots() {
+  const files = document.getElementById("screenshots").files;
+  const status = document.getElementById("status");
+  const btn = document.getElementById("readBtn");
+  if (!files.length) { status.innerText = "Pehle screenshot choose karo."; return; }
+  btn.disabled = true;
+  let allPlayers = [];
+  for (let i = 0; i < files.length; i++) {
+    status.innerText = "Screenshot " + (i+1) + " / " + files.length + " padh raha hai... thoda wait karo.";
+    try {
+      const result = await Tesseract.recognize(files[i], "eng");
+      allPlayers = allPlayers.concat(parsePlayers(result.data.text));
+    } catch (e) {
+      status.innerText = "Screenshot " + (i+1) + " padhne mein problem aayi.";
+    }
+  }
+  teams = groupTeams(dedupePlayers(allPlayers));
+  btn.disabled = false;
+  if (!teams.length) {
+    status.innerText = "Koi player nahi mila. Saaf screenshot try karo.";
+    return;
+  }
+  status.innerText = teams.length + " teams mil gayi. Table check karo.";
+  renderTable();
+}
+
+function parsePlayers(text) {
+  const players = [];
+  const lines = text.split("\n");
+  for (const line of lines) {
+    const m = line.match(/(.+?)\s+(\d+)\s*finish/i);
+    if (m) {
+      const name = m[1].replace(/[^A-Za-z0-9xX _.\-]/g, "").trim();
+      if (name.length >= 2) players.push({ name: name, finishes: Number(m[2]) });
+    }
+  }
+  return players;
+}
+
+function dedupePlayers(players) {
+  const seen = {};
+  return players.filter(p => {
+    const key = p.name.toLowerCase();
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
+}
+
+function teamPrefix(name) {
+  const m = name.match(/^([A-Za-z]{2,5})[xX]/);
+  if (m) return m[1].toUpperCase();
+  return name.split(" ")[0].toUpperCase();
+}
+
+function groupTeams(players) {
+  const result = [];
+  for (let i = 0; i < players.length; i += 4) {
+    const group = players.slice(i, i + 4);
+    result.push({
+      team: teamPrefix(group[0].name),
+      rank: result.length + 1,
+      finishes: group.reduce((s, p) => s + p.finishes, 0)
+    });
+  }
+  return result;
+}
+
+function renderTable() {
+  const body = document.getElementById("tableBody");
+  body.innerHTML = "";
+  teams.forEach((t, i) => {
+    const pts = placementPoints[t.rank] || 0;
+    const row = document.createElement("tr");
+    row.innerHTML =
+      "<td>" + (i+1) + "</td>" +
+      "<td><input class='team' value='" + t.team + "' onchange='updateTeam(" + i + ",\"team\",this.value)'></td>" +
+      "<td><input type='number' value='" + t.rank + "' onchange='updateTeam(" + i + ",\"rank\",this.value)'></td>" +
+      "<td><input type='number' value='" + t.finishes + "' onchange='updateTeam(" + i + ",\"finishes\",this.value)'></td>" +
+      "<td>" + pts + "</td><td><b>" + (pts + t.finishes) + "</b></td>";
+    body.appendChild(row);
+  });
+  document.getElementById("resultBox").style.display = "block";
+}
+
+function updateTeam(i, field, value) {
+  teams[i][field] = field === "team" ? value : Number(value);
+  renderTable();
+}
+
+function sortTable() {
+  teams.sort((a, b) => ((placementPoints[b.rank]||0) + b.finishes) - ((placementPoints[a.rank]||0) + a.finishes));
+  renderTable();
+}
+
+function copyTable() {
+  let text = "BLACK RAVEN ESPORTS — Points Table\n";
+  teams.forEach((t, i) => {
+    const pts = placementPoints[t.rank] || 0;
+    text += (i+1) + ". " + t.team + " — Rank #" + t.rank + " — " + t.finishes + " finishes — " + (pts + t.finishes) + " points\n";
+  });
+  navigator.clipboard.writeText(text);
+  document.getElementById("copyStatus").innerText = "Table copy ho gaya. Kahin bhi paste kar do.";
+}
+</script>
+</body>
+</html>
