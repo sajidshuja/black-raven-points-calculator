@@ -28,12 +28,24 @@
   <h2>AI Points Calculator — BGMI Scrims</h2>
 
   <div class="box">
-    <p>Match result ke screenshots upload karo.<br>
-    AI har player ke finishes padhkar points table bana dega.</p>
-    <input type="file" id="screenshots" accept="image/*" multiple>
+    <h2 style="color:#ffd400">1. Result Screenshots</h2>
+    <p>Match ke result wale screenshots yahan upload karo.<br>
+    Inse points table banega.</p>
+    <input type="file" id="resultShots" accept="image/*" multiple>
     <br>
-    <button id="readBtn" onclick="readScreenshots()">Read Screenshots</button>
+    <button id="readBtn" onclick="readScreenshots('result')">Read Result</button>
     <p id="status"></p>
+  </div>
+
+  <div class="box">
+    <h2 style="color:#ffd400">2. Lobby Screenshots</h2>
+    <p>Lobby wale screenshots yahan upload karo.<br>
+    Inse eliminations ki list banegi, result se milan karne ke liye.</p>
+    <input type="file" id="lobbyShots" accept="image/*" multiple>
+    <br>
+    <button id="lobbyBtn" onclick="readScreenshots('lobby')">Read Lobby</button>
+    <p id="lobbyStatus"></p>
+    <div id="lobbyResult"></div>
     <p class="note">Placement points: #1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7-8 = 1. Har finish = 1 point.<br>
     Table banne ke baad naam, rank aur finishes check karke theek kar sakte ho.</p>
   </div>
@@ -58,10 +70,10 @@
 const placementPoints = {1:10, 2:6, 3:5, 4:4, 5:3, 6:2, 7:1, 8:1};
 let teams = [];
 
-async function readScreenshots() {
-  const files = document.getElementById("screenshots").files;
-  const status = document.getElementById("status");
-  const btn = document.getElementById("readBtn");
+async function readScreenshots(type) {
+  const files = document.getElementById(type === "lobby" ? "lobbyShots" : "resultShots").files;
+  const status = document.getElementById(type === "lobby" ? "lobbyStatus" : "status");
+  const btn = document.getElementById(type === "lobby" ? "lobbyBtn" : "readBtn");
   if (!files.length) { status.innerText = "Pehle screenshot choose karo."; return; }
   btn.disabled = true;
   let allPlayers = [];
@@ -76,12 +88,20 @@ async function readScreenshots() {
       status.innerText = "Screenshot " + (i+1) + " padhne mein problem aayi.";
     }
   }
-  teams = groupTeams(dedupePlayers(allPlayers));
+  const grouped = groupTeams(dedupePlayers(allPlayers));
   btn.disabled = false;
-  if (!teams.length) {
+  if (!grouped.length) {
     status.innerText = "Koi player nahi mila. Saaf screenshot try karo.";
     return;
   }
+  if (type === "lobby") {
+    status.innerText = grouped.length + " teams ke eliminations mil gaye.";
+    let html = "<table><thead><tr><th>Team</th><th>Eliminations</th></tr></thead><tbody>";
+    grouped.forEach(t => { html += "<tr><td>" + t.team + "</td><td>" + t.finishes + "</td></tr>"; });
+    document.getElementById("lobbyResult").innerHTML = html + "</tbody></table>";
+    return;
+  }
+  teams = grouped;
   status.innerText = teams.length + " teams mil gayi. Table check karo.";
   renderTable();
 }
