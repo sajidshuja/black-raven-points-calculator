@@ -106,6 +106,23 @@ function slotToken(t){const m=/^0?(\d{1,2})$/.exec(t.trim());if(!m)return null;c
 
 /* Slotlist: rows of [slot][tag][team name], 1 or 2 columns. */
 function parseSlotlist(words){
+  /* Discord format: "Slot 5 TEAM BLACKFLAG [TBF] @jash447722" (Sajid's T2A list).
+     @username is captain ka Discord naam hai, team naam mein nahi aana chahiye. */
+  const discord=[];
+  for(const line of groupLines(words)){
+    const text=line.words.map(w=>w.text).join(" ");
+    const m=/Slot\s*(\d{1,3})\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,5})[\]\)]/i.exec(text);
+    if(!m)continue;
+    let slot=+m[1];
+    if(slot>30)slot=+String(slot).slice(0,2); /* "Slot 10" OCR mein "106" padha gaya tha */
+    if(slot<1||slot>30)continue;
+    const name=m[2].replace(/@\S+/g,"").replace(/\s+/g," ").trim();
+    if(name)discord.push({slot,tag:m[3].toUpperCase(),name,truncated:false,inferred:false,x:line.words[0].bbox.x0});
+  }
+  if(discord.length>=3){
+    const seen={};
+    return discord.filter(e=>!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
+  }
   const entries=[];
   const lines=groupLines(words);
   const candX=[];
@@ -159,6 +176,9 @@ function parseSlotlist(words){
   const seen={};
   const out=list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
   for(const e of out){
+    const bm=/\[([A-Za-z0-9]{1,5})\]/.exec(e.name);
+    if(bm&&!e.tag)e.tag=bm[1].toUpperCase();
+    e.name=e.name.replace(/\[[A-Za-z0-9]{1,5}\]/g,"").replace(/@\S+/g,"").trim();
     /* OCR kabhi tag ko naam ke aage jod deta hai: "BS BLUE STAR..." */
     if(e.tag&&e.name.toUpperCase().startsWith(e.tag+" "))e.name=e.name.slice(e.tag.length+1);
     e.name=e.name.replace(/([A-Za-z])ESPOR/g,"$1 ESPOR").replace(/([A-Za-z])ESP(\.\.\.)?$/g,"$1 ESP$2")
@@ -172,9 +192,14 @@ function parseSlotlist(words){
    boxes are sequenced left-to-right, top-to-bottom from an anchor slot. */
 function isElimWord(t){return /minat|natons|natans|atans|ations|mansons|manons|timation|bmamans|satans|matans/i.test(t);}
 function elimValue(t){
-  let m=/^[/|\\]?(\d{1,2})$/.exec(t.trim()); if(m)return +m[1];
-  m=/^[/|\\](\d{1,2})/.exec(t.trim()); if(m)return +m[1];
-  return null;
+  let m=/^[/|\\]?(\d{1,2})$/.exec(t.trim());
+  if(!m)m=/^[/|\\](\d{1,2})/.exec(t.trim());
+  if(!m)return null;
+  let v=+m[1];
+  /* "/0 Eliminations" OCR mein "/10" padha jata hai — ek player ke 10+
+     eliminations scrims mein lagbhag nahi hote, aage ka 1 slash ki galti hai */
+  if(v>=10&&v<=19)v=v-10;
+  return v;
 }
 function parseLobby(words,W,H,firstSlot){
   const lines=groupLines(words);
@@ -261,7 +286,8 @@ function finishValue(toks){
     if(m){
       const c=m[1].toUpperCase();
       if(/\d/.test(c))return{value:+c,uncertain:false};
-      if("ODQU{[".includes(c))return{value:0,uncertain:true};
+      if("ODQU".includes(c))return{value:0,uncertain:true};
+      if("{[".includes(c))return{value:1,uncertain:true};
       if(c==="Z")return{value:2,uncertain:true};
       if(c==="I"||c==="L"||c==="|")return{value:1,uncertain:true};
     }
@@ -269,6 +295,9 @@ function finishValue(toks){
     if(/^[HV]i{0,2}nish/i.test(t)||/^Himsh$/i.test(t)||/^[Il|]$/.test(t))return{value:1,uncertain:true};
     if(/^[Ab]$/.test(t))return{value:4,uncertain:true};
   }
+  /* "1 finish" mein digit kabhi gayab ho jata hai, par singular "finish"
+     sirf 1 ke saath aata hai — baaki sab "finishes" hota hai */
+  for(const t of toks)if(/^(finish|fimsh|finsh|hmsh)$/i.test(t))return{value:1,uncertain:true};
   return{value:null,uncertain:true};
 }
 function resultRows(words,W,H){
@@ -323,29 +352,69 @@ function parseResult(words,W,H,extraPasses){
     }
   }
   const teams=[];
-  for(const side of["left","right"]){
-    const sideRows=rows.filter(r=>r.side===side).sort((a,b)=>a.cy-b.cy);
-    for(let i=0;i<sideRows.length;i+=4){
-      const players=sideRows.slice(i,i+4);
-      teams.push({side,boxIndex:i/4,rank:null,rankInferred:false,players,
-        finishes:players.every(p=>p.finishes!==null)?players.reduce((s,p)=>s+p.finishes,0):null,
-        partialFinishes:players.reduce((s,p)=>s+(p.finishes||0),0),
-        cy:players.reduce((s,p)=>s+p.cy,0)/players.length});
+  /* Teams 3 players ki bhi hoti hain (RHX, ATS) — 4-4 gin kar box mat banao.
+     Right panel: har row sabse paas wale rank numeral ke box mein jaati hai.
+     Left panel: rank 1 aur 2 ke beech ka bada y-gap box alag karta hai. */
+  /* Rank numeral aksar akshar ban kar padha jata hai (3=X, 6=B, 9=g, 11=Ml)
+     par uski jagah (x~0.55W, box ke beech mein) hamesha sahi hoti hai.
+     Teeno OCR pass se numeral-jagah wale token ikatthe karo, y se cluster karo. */
+  const numeralToks=[];
+  for(const passWords of[words,...(extraPasses||[]).map(p=>p.words||[])]){
+    for(const w of passWords){
+      const cx=(w.bbox.x0+w.bbox.x1)/2,cy=(w.bbox.y0+w.bbox.y1)/2;
+      if(cx>=W*0.53&&cx<=W*0.575&&cy>H*0.14&&cy<H*0.9&&w.text.trim().length<=3)
+        numeralToks.push({text:w.text.trim(),cy});
     }
   }
-  /* left panel is always ranks 1 (emblem) and 2 */
-  teams.filter(t=>t.side==="left").forEach((t,i)=>{t.rank=i+1;});
-  /* right panel: rank numerals at x 0.52-0.575W, boxes are consecutive ranks.
-     Pick the base rank that fits most numerals (5 can OCR as 9), flag fixes. */
-  const right=teams.filter(t=>t.side==="right");
-  const numerals=words.filter(w=>{
-    const cx=(w.bbox.x0+w.bbox.x1)/2,cy=(w.bbox.y0+w.bbox.y1)/2;
-    return cx>=W*0.52&&cx<=W*0.575&&cy>H*0.12&&cy<H*0.92&&/^\d{1,2}$/.test(w.text.trim());
-  }).map(w=>({n:+w.text,cy:(w.bbox.y0+w.bbox.y1)/2}));
-  right.forEach(t=>{
-    const near=numerals.slice().sort((a,b)=>Math.abs(a.cy-t.cy)-Math.abs(b.cy-t.cy))[0];
-    t.rankRead=(near&&Math.abs(near.cy-t.cy)<H*0.14)?near.n:null;
+  numeralToks.sort((a,b)=>a.cy-b.cy);
+  const numerals=[];
+  for(const t of numeralToks){
+    let c=numerals.find(n=>Math.abs(n.cy-t.cy)<H*0.06);
+    if(!c){c={n:null,cy:t.cy};numerals.push(c);}
+    if(/^\d{1,2}$/.test(t.text)&&+t.text>=3&&(c.n===null||t.text.length>String(c.n).length))c.n=+t.text;
+  }
+  numerals.sort((a,b)=>a.cy-b.cy);
+  const leftRows=rows.filter(r=>r.side==="left").sort((a,b)=>a.cy-b.cy);
+  let leftGroups=[];
+  if(leftRows.length>=5){
+    let splitAt=1,biggest=-1;
+    for(let i=1;i<leftRows.length;i++){
+      const gap=leftRows[i].cy-leftRows[i-1].cy;
+      if(gap>biggest){biggest=gap;splitAt=i;}
+    }
+    leftGroups=[leftRows.slice(0,splitAt),leftRows.slice(splitAt)];
+  }else if(leftRows.length)leftGroups=[leftRows];
+  leftGroups.forEach((players,i)=>{
+    teams.push({side:"left",boxIndex:i,rank:i+1,rankInferred:false,players,
+      finishes:players.every(p=>p.finishes!==null)?players.reduce((s,p)=>s+p.finishes,0):null,
+      partialFinishes:players.reduce((s,p)=>s+(p.finishes||0),0),
+      cy:players.reduce((s,p)=>s+p.cy,0)/players.length});
   });
+  const rightRows=rows.filter(r=>r.side==="right").sort((a,b)=>a.cy-b.cy);
+  let rightGroups=[];
+  if(numerals.length>=2){
+    rightGroups=numerals.map(n=>({rankRead:n.n,cy:n.cy,players:[]}));
+    for(const r of rightRows){
+      const g=rightGroups.slice().sort((a,b)=>Math.abs(a.cy-r.cy)-Math.abs(b.cy-r.cy))[0];
+      if(Math.abs(g.cy-r.cy)<H*0.16)g.players.push(r);
+    }
+    rightGroups=rightGroups.filter(g=>g.players.length);
+  }else{
+    let cur=[];
+    for(const r of rightRows){
+      if(cur.length&&r.cy-cur[cur.length-1].cy>H*0.07){rightGroups.push({rankRead:null,players:cur});cur=[];}
+      cur.push(r);
+    }
+    if(cur.length)rightGroups.push({rankRead:null,players:cur});
+  }
+  const right=rightGroups.map((g,i)=>({side:"right",boxIndex:i,rank:null,rankInferred:false,
+    rankRead:g.rankRead,players:g.players,
+    finishes:g.players.every(p=>p.finishes!==null)?g.players.reduce((s,p)=>s+p.finishes,0):null,
+    partialFinishes:g.players.reduce((s,p)=>s+(p.finishes||0),0),
+    cy:g.players.reduce((s,p)=>s+p.cy,0)/g.players.length}));
+  teams.push(...right);
+  /* rank numerals consecutive hote hain: base rank wo jo sabse zyada numerals
+     se mile (5 kabhi 9 padha jata hai), fix flag hoga */
   let bestBase=null,bestFit=-1;
   for(let base=3;base<=28;base++){
     const fit=right.filter((t,i)=>t.rankRead===base+i).length;
@@ -362,21 +431,53 @@ function dedupeResultTeams(all){
   for(const t of all){
     if(t.rank===null){byRank["x"+Object.keys(byRank).length]=t;continue;}
     const prev=byRank[t.rank];
-    if(!prev){byRank[t.rank]=t;continue;}
-    /* same rank on every scroll page: merge players by position */
-    t.players.forEach((p,i)=>{
-      const q=prev.players[i];if(!q){prev.players[i]=p;return;}
-      if(p.ign.length>q.ign.length&&!/^[0-9]/.test(p.ign))q.ign=p.ign;
-      if(p.finishes!==null&&(q.finishes===null||(q.finUncertain&&!p.finUncertain))){
-        q.finishes=p.finishes;q.finUncertain=p.finUncertain;q.finRaw=p.finRaw;
-      }else if(p.finishes!==null&&q.finishes!==null&&p.finishes!==q.finishes&&!p.finUncertain&&!q.finUncertain){
-        q.finConflict=p.finishes;
+    if(!prev){
+      t.players.forEach(p=>p.finVotes=p.finishes!==null?[p.finishes]:[]);
+      byRank[t.rank]=t;continue;
+    }
+    /* same rank har scroll page par repeat hota hai: player naam se merge karo,
+       position se nahi, aur finishes majority vote se lo */
+    for(const p of t.players){
+      let q=null,bestSim=0;
+      for(const cand of prev.players){
+        const sim=ignSimilarity(p.ign,cand.ign);
+        if(sim>bestSim){bestSim=sim;q=cand;}
       }
-    });
+      if(!q||bestSim<62){
+        if(prev.players.length<4){p.finVotes=p.finishes!==null?[p.finishes]:[];prev.players.push(p);}
+        continue;
+      }
+      if(p.ign.length>q.ign.length&&!/^[0-9]/.test(p.ign))q.ign=p.ign;
+      if(p.finishes!==null)(q.finVotes=q.finVotes||[]).push(p.finishes);
+      if(p.finUncertain&&q.finUncertain!==false)q.finUncertain=true;
+      if(!p.finUncertain)q.finUncertain=false;
+    }
+    for(const q of prev.players){
+      const votes=q.finVotes||[];
+      if(votes.length){
+        const count={};votes.forEach(v=>count[v]=(count[v]||0)+1);
+        q.finishes=+Object.keys(count).sort((a,b)=>count[b]-count[a]||a-b)[0];
+        const other=votes.find(v=>v!==q.finishes);
+        if(other!==undefined)q.finConflict=other;else delete q.finConflict;
+      }
+    }
     prev.finishes=prev.players.every(p=>p.finishes!==null)?prev.players.reduce((s,p)=>s+p.finishes,0):null;
     prev.partialFinishes=prev.players.reduce((s,p)=>s+(p.finishes||0),0);
   }
-  return Object.values(byRank).sort((a,b)=>(a.rank||99)-(b.rank||99));
+  const out=Object.values(byRank).sort((a,b)=>(a.rank||99)-(b.rank||99));
+  /* Ek poori page ke rank numeral garbled ho sakte hain (9,10,11 wali page).
+     Agar gayab rank utne hi hain jitni bina-rank wali teams, to unhe usi
+     kram mein de do — flag ke saath, chupke se nahi. */
+  const known=out.map(t=>t.rank).filter(r=>r!==null);
+  const maxRank=known.length?Math.max(...known):0;
+  const missing=[];
+  for(let r=1;r<=maxRank;r++)if(!known.includes(r))missing.push(r);
+  const noRank=out.filter(t=>t.rank===null);
+  if(missing.length&&missing.length===noRank.length){
+    noRank.forEach((t,i)=>{t.rank=missing[i];t.rankInferred=true;t.rankRead=null;});
+    out.sort((a,b)=>a.rank-b.rank);
+  }
+  return out;
 }
 function levenshtein(a,b){
   const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);
@@ -453,6 +554,50 @@ function inferLobbyAnchor(boxes,slotTeams){
   return boxes;
 }
 
+/* Player IGN ka tag-prefix slotlist tag se milta hai ya nahi.
+   2-letter tag (TT, CG, TW) sirf exact — warna TBF wale TW se mil jayenge
+   aur no-show team ko galat rank mil jayega (Sajid ke test mein yahi hua).
+   3+ letter tag mein 1 letter OCR galti chalegi (TBR=TBF, VES=VCS, ARX=AFX). */
+function prefixHit(ign,tag){
+  const x=norm(ign),t=norm(tag);
+  if(!x||!t)return false;
+  if(x.startsWith(t))return true;
+  if(t.length<3)return false;
+  return levenshtein(x.slice(0,t.length),t)<=1;
+}
+function tagHits(players,team){
+  const nameWords=(team.name||"").split(/\s+/).map(w=>norm(w.replace(/\.\.+$/g,""))).filter(Boolean);
+  return players.filter(p=>{
+    if(prefixHit(p.ign,team.tag))return true;
+    /* tag poster par garbled ho sakta hai (TEAM XOL ka tag TX padha gaya),
+       par players ka prefix team naam ka chhota shabd hota hai */
+    const px=norm(p.ign).slice(0,3);
+    return px.length===3&&!/^(ESP|TEA|THE)$/.test(px)&&
+      nameWords.some(w=>w===px||(w.length<=4&&w.startsWith(px)));
+  }).length;
+}
+/* Lobby grid mein ek slot gayab ho sakta hai (slot 17 TW no-show tha, grid
+   16 se seedha 18 par gaya) — sequence se slot dene par uske baad ki saari
+   teams ek slot shift ho jati hain. Player tag se asli slot pakdo. */
+function fixLobbySlots(boxes,slotTeams){
+  for(const b of boxes){
+    let best=null,bestHits=0;
+    for(const t of slotTeams){
+      const hits=tagHits(b.players,t);
+      if(hits>bestHits){bestHits=hits;best=t;}
+    }
+    const secondHits=Math.max(0,...slotTeams.filter(t=>t!==best).map(t=>tagHits(b.players,t)));
+    if(best&&bestHits>=1&&secondHits<bestHits&&best.slot!==b.slot){
+      const assigned=slotTeams.find(t=>t.slot===b.slot);
+      if(!assigned||tagHits(b.players,assigned)<bestHits){
+        b.slotCorrectedFrom=b.slot;
+        b.slot=best.slot;
+      }
+    }
+  }
+  return boxes;
+}
+
 /* Sync: slotlist is the team list; lobby adds players/eliminations by slot;
    result adds rank by player-IGN match. Finishes: result sum wins when every
    player was read, else lobby eliminations; a mismatch is flagged. */
@@ -468,13 +613,16 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
   for(const b of lobbyBoxes){
     if(b.slot!==null&&bySlot[b.slot]){
       const prev=lobbyBySlot[b.slot];
-      if(!prev||b.eliminations>prev.eliminations)lobbyBySlot[b.slot]=b;
+      if(!prev||b.players.length>prev.players.length||
+         (b.players.length===prev.players.length&&b.eliminations>prev.eliminations))lobbyBySlot[b.slot]=b;
     }else unmatched.push({type:"lobby",box:b});
   }
   for(const slot in lobbyBySlot){
     const t=bySlot[slot],b=lobbyBySlot[slot];
     t.players=b.players;t.lobbyFinishes=b.eliminations;
     if(b.missingElim)t.flags.push("Ek player ke eliminations nahi padhe gaye");
+    if(b.slotCorrectedFrom!==undefined&&b.slotCorrectedFrom!==null)
+      t.flags.push("Lobby mein ye team slot "+b.slotCorrectedFrom+" ki jagah dikhi thi — player tag se slot "+b.slot+" par rakha hai (beech mein ek team gayab/no-show ho sakti hai)");
     if(b.anchorInferred)t.flags.push("Lobby ka pehla slot player naam se guess kiya hai — photo ka pehla slot check karo");
     else if(b.slotGuessed)t.flags.push("Lobby slot sequence se guess hai");
   }
@@ -484,22 +632,21 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
   const candidates=[];
   for(const rt of sorted){
     const scored=[];
-    for(const b of lobbyBoxes){
-      if(b.slot===null||!bySlot[b.slot])continue;
+    for(const t of teams){
+      const th=tagHits(rt.players,t);
       let score=0,matched=0;
-      for(const p of rt.players){
+      const b=lobbyBySlot[t.slot];
+      if(b)for(const p of rt.players){
         const sc=Math.max(0,...b.players.map(q=>ignSimilarity(p.ign,q.ign)));
         if(sc>=62){score+=sc;matched++;}
       }
-      if(matched>=2||score>=88)scored.push({slot:b.slot,score,matched,via:"players"});
+      if(th>=2||matched>=2||score>=88)
+        scored.push({slot:t.slot,score:th*120+score,matched,tagHits:th,
+          via:th>=2?"tag":"players"});
     }
     scored.sort((a,b)=>b.score-a.score);
     if(scored.length)candidates.push({rt,hit:scored[0],second:scored[1]||null});
-    else{
-      const hit=matchResultTeam(rt,[],slotTeams);
-      if(hit)candidates.push({rt,hit,second:null});
-      else unmatched.push({type:"result",team:rt});
-    }
+    else unmatched.push({type:"result",team:rt});
   }
   candidates.sort((a,b)=>b.hit.score-a.hit.score);
   const usedSlots={},assignedRanks={};
@@ -510,15 +657,11 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     {
       t.rank=rt.rank;
       if(rt.rankInferred)t.flags.push("Rank sequence se guess hai ("+(rt.rankRead?("photo mein "+rt.rankRead+" padha gaya"):"numeral nahi padha gaya")+"), check karo");
-      if(hit.via==="tag")t.flags.push("Result team tag se match hui hai, players se nahi — check karo");
-      else if(hit.matched<3)t.flags.push("Result team sirf "+hit.matched+" player naam se match hui — check karo");
+      if(hit.tagHits<2&&hit.matched<3)t.flags.push("Result team sirf "+hit.matched+" player naam se match hui — check karo");
       if(c.second&&c.second.score>=hit.score-25)t.flags.push("Dusri team (slot "+c.second.slot+") bhi itni hi match ho rahi thi — ye rank sahi team ko gaya hai ya nahi, check karo");
       /* prefix cross-check: lobby slot galat likha ho to players kisi aur
          team ke honge; unke tag-prefix assigned team se nahi milenge */
-      const prefixes=rt.players.map(p=>norm(p.ign).slice(0,3)).filter(x=>x.length>=2);
-      const tag=norm(t.tag),nm=norm(t.name.replace(/\.\.+/g,""));
-      const prefixHits=prefixes.filter(px=>(tag.length>=2&&(px.startsWith(tag)||tag.startsWith(px.slice(0,2))))||(nm&&px.length>=3&&nm.includes(px))).length;
-      if(hit.via==="players"&&prefixHits===0&&prefixes.length>=3)
+      if(hit.tagHits===0&&rt.players.length>=3)
         t.flags.push("Shak: in players ke tag is team se nahi milte — lobby photo ka pehla slot galat ho sakta hai, check karo");
       t.resultPlayers=rt.players;
       if(rt.finishes!==null){
@@ -540,7 +683,7 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     }
   }
   for(const t of teams){
-    if(t.rank===null)t.flags.push("Rank nahi mila — result photo check karke rank likho");
+    if(t.rank===null)t.flags.push("Rank nahi mila — result photo kam hai, ya ye team match mein aayi hi nahi (no-show). Photo check karke rank likho, no-show hai to aise hi chhod do");
     if(t.finishes===null){
       t.finishes=t.lobbyFinishes!==undefined?t.lobbyFinishes:0;
       t.flags.push(t.lobbyFinishes!==undefined?"Result mein team nahi mili — lobby eliminations rakhe hain":"Lobby/result mein team nahi mili — finishes 0 rakha hai, check karo");
@@ -682,13 +825,14 @@ $("generateBtn").onclick=async()=>{
     const byPage={};
     boxes.forEach(b=>{(byPage[b.page]=byPage[b.page]||[]).push(b);});
     Object.values(byPage).forEach(pageBoxes=>inferLobbyAnchor(pageBoxes,slotTeams));
+    fixLobbySlots(boxes,slotTeams);
     const synced=syncTeams(slotTeams,boxes,resultTeams);
     const comp=completenessReport(synced.teams,resultTeams,synced.unmatched);
     let warn="";
     if(comp.missingRanks.length)warn+="⚠ Result photo kam hain: rank "+comp.missingRanks.join(", ")+" ki photo nahi mili. Right panel scroll karke wo pages bhi daalo.<br>";
     if(comp.noRankTeams.length)warn+="⚠ "+comp.noRankTeams.length+" teams ka rank nahi mila: "+comp.noRankTeams.join(", ")+".<br>";
     if(comp.unmatchedResult.length)warn+="⚠ Rank "+comp.unmatchedResult.join(", ")+" wali team kisi slot se match nahi hui — neeche se haath se assign kar do.<br>";
-    $("completeness").innerHTML=warn?'<p class="flag" style="font-size:15px">'+warn+"</p>":'<p class="flag" style="color:#7dd87d;font-size:15px">✓ Saare ranks mil gaye.</p>';
+    $("completeness").innerHTML=warn?'<div style="background:#4a2c00;border:2px solid #ffb347;border-radius:10px;padding:12px;margin:10px 0"><p class="flag" style="font-size:16px;line-height:1.6">'+warn+"</p></div>":'<p class="flag" style="color:#7dd87d;font-size:15px">✓ Saare ranks mil gaye.</p>';
     reviewTeams=synced.teams;
     renderReview(synced.unmatched);
     $("status").textContent=reviewTeams.length+" teams mili. Neeche check karke theek karo, phir Points Table Banao dabao.";
