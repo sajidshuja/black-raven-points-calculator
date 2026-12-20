@@ -6,249 +6,459 @@
 <title>BLACK RAVEN ESPORTS — AI Points Calculator</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
-  body { background:#000; color:#fff; font-family:Arial, sans-serif; text-align:center; margin:0; padding:20px; }
-  h1 { color:#ffd400; margin-bottom:4px; }
-  h2 { color:#ccc; font-weight:normal; margin-top:0; }
-  .box { max-width:760px; margin:20px auto; background:#111; border:1px solid #333; border-radius:12px; padding:20px; }
-  .box h2 { color:#ffd400; }
-  button { background:#ffd400; color:#000; border:none; padding:12px 24px; font-size:16px; font-weight:bold; border-radius:8px; cursor:pointer; margin:6px; }
-  button:disabled { background:#555; color:#999; cursor:not-allowed; }
-  .removeBtn { background:#c0392b; color:#fff; padding:4px 10px; font-size:13px; }
-  input[type=file] { color:#fff; margin:10px; }
-  #status { color:#ffd400; min-height:22px; }
-  .fileList { text-align:left; max-width:520px; margin:10px auto; }
-  .fileItem { display:flex; justify-content:space-between; align-items:center; background:#1c1c1c; border:1px solid #333; border-radius:8px; padding:8px 12px; margin:6px 0; font-size:14px; }
-  table { width:100%; border-collapse:collapse; margin-top:16px; }
-  th { background:#ffd400; color:#000; padding:10px; }
-  td { border-bottom:1px solid #333; padding:8px; }
-  td input { width:70px; background:#222; color:#fff; border:1px solid #444; border-radius:6px; padding:6px; text-align:center; }
-  td input.team { width:130px; text-align:left; }
-  .note { color:#999; font-size:14px; }
-  a { color:#ffd400; }
+  body{background:#000;color:#fff;font-family:Arial,sans-serif;margin:0;padding:16px;text-align:center}
+  h1{color:#ffd400;margin-bottom:4px} h2{color:#ccc;font-weight:normal;margin-top:0}
+  .box{max-width:900px;margin:18px auto;background:#111;border:1px solid #333;border-radius:12px;padding:18px;text-align:left}
+  .box h2{color:#ffd400;text-align:center}
+  button{background:#ffd400;color:#000;border:none;padding:12px 22px;font-size:16px;font-weight:bold;border-radius:8px;cursor:pointer;margin:6px}
+  button:disabled{background:#555;color:#999;cursor:not-allowed}
+  .removeBtn{background:#c0392b;color:#fff;padding:4px 10px;font-size:13px}
+  .smallBtn{padding:8px 14px;font-size:14px}
+  input[type=file]{color:#fff;margin:10px 0}
+  #status{color:#ffd400;min-height:22px;text-align:center}
+  .fileItem{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1c1c1c;border:1px solid #333;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:14px;flex-wrap:wrap}
+  .count{color:#ffd400;font-weight:bold}
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+  th{background:#ffd400;color:#000;padding:8px 6px}
+  td{border-bottom:1px solid #333;padding:6px 4px;text-align:center}
+  td input{width:56px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:6px;text-align:center}
+  td input.team{width:150px;text-align:left} td input.tag{width:52px}
+  tr.flagged td{background:#3a2400}
+  .flag{color:#ffb347;font-size:12px;text-align:left}
+  .note{color:#999;font-size:14px;text-align:center}
+  .preset input{width:44px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px;text-align:center}
+  .preset{text-align:center;line-height:2.2}
+  pre{text-align:left;white-space:pre-wrap;color:#aaa;font-size:12px;max-height:300px;overflow:auto}
+  a{color:#ffd400} .center{text-align:center}
+  @media(max-width:640px){td input.team{width:96px} table{font-size:12px}}
 </style>
 </head>
 <body>
-  <h1>BLACK RAVEN ESPORTS</h1>
-  <h2>AI Points Calculator — BGMI Scrims</h2>
-  <p class="note">Teeno section mein photo upload karo, tabhi result banega.<br>
-  Ek-ek karke photo add kar sakte ho, purani photo remove nahi hogi.</p>
+<h1>BLACK RAVEN ESPORTS</h1>
+<h2>AI Points Calculator — BGMI Scrims</h2>
+<p class="note">PointCalc style: pehle slotlist se team list banti hai, phir lobby/result usi se slot number par sync hota hai.<br>
+Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
-  <div class="box">
-    <h2>1. Slotlist</h2>
-    <p>Slotlist ke screenshots yahan upload karo.</p>
-    <input type="file" id="slotInput" accept="image/*" multiple onchange="addFiles('slot', this)">
-    <div class="fileList" id="slotList"></div>
-  </div>
+<div class="box"><h2>1. Slotlist <span class="count" id="slotCount">(0 photo)</span></h2>
+<p>Slotlist poster/screenshot upload karo. Isi se team list banegi.</p>
+<input type="file" id="slotInput" accept="image/*" multiple>
+<div id="slotList"></div></div>
 
-  <div class="box">
-    <h2>2. Result Screenshots</h2>
-    <p>Match ke result wale screenshots yahan upload karo.</p>
-    <input type="file" id="resultInput" accept="image/*" multiple onchange="addFiles('result', this)">
-    <div class="fileList" id="resultList"></div>
-  </div>
+<div class="box"><h2>2. Result Screenshots <span class="count" id="resultCount">(0 photo)</span></h2>
+<p>Match result wale screenshots (rank/placement wale) upload karo.</p>
+<input type="file" id="resultInput" accept="image/*" multiple>
+<div id="resultList"></div></div>
 
-  <div class="box">
-    <h2>3. Lobby Screenshots</h2>
-    <p>Lobby wale screenshots yahan upload karo.</p>
-    <input type="file" id="lobbyInput" accept="image/*" multiple onchange="addFiles('lobby', this)">
-    <div class="fileList" id="lobbyList"></div>
-  </div>
+<div class="box"><h2>3. Lobby Screenshots <span class="count" id="lobbyCount">(0 photo)</span></h2>
+<p>Match ke baad wale lobby screenshots (players + Eliminations wale) upload karo. Har photo ke saamne us photo ka <b>pehla slot number</b> likh do to sync pakka hoga (jaise photo mein pehla box slot 07 hai to 7).</p>
+<input type="file" id="lobbyInput" accept="image/*" multiple>
+<div id="lobbyList"></div></div>
 
-  <div class="box">
-    <button id="generateBtn" onclick="generateResult()" disabled>Generate Result</button>
-    <p id="status">Teeno section mein kam se kam 1-1 photo upload karo.</p>
-    <p class="note">Placement points: #1 = 10, #2 = 6, #3 = 5, #4 = 4, #5 = 3, #6 = 2, #7-8 = 1. Har finish = 1 point.</p>
-  </div>
+<div class="box"><h2>Placement Points</h2>
+<div class="preset" id="preset"></div>
+<p class="note">Har finish/elimination = <input type="number" id="finishPts" value="1" style="width:44px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px;text-align:center"> point</p>
+</div>
 
-  <div class="box" id="resultBox" style="display:none">
-    <h2>Points Table</h2>
-    <table>
-      <thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Total</th></tr></thead>
-      <tbody id="tableBody"></tbody>
-    </table>
-    <br>
-    <button onclick="sortTable()">Sort by Total</button>
-    <button onclick="copyTable()">Copy Table</button>
-    <p id="copyStatus"></p>
-    <details><summary style="color:#999;cursor:pointer">AI ne jo text padha (debug)</summary>
-    <pre id="rawText" style="text-align:left;white-space:pre-wrap;color:#aaa;font-size:13px"></pre></details>
-  </div>
+<div class="box center">
+<button id="generateBtn" disabled>Generate Result</button>
+<p id="status"></p>
+</div>
 
-  <p class="note">Built by Sajid Shujaullah, Founder of BLACK RAVEN ESPORTS |
-  <a href="index.html">Simple Calculator</a></p>
+<div class="box" id="reviewBox" style="display:none">
+<h2>Check Karo, Phir Points Banao</h2>
+<p class="note">Peeli row = kuch match nahi hua / guess hai. Rank, finishes, naam — sab yahin theek kar sakte ho.</p>
+<div id="unmatched"></div>
+<table><thead><tr><th>Slot</th><th>Tag</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
+<tbody id="reviewBody"></tbody></table>
+<div class="center">
+<button class="smallBtn" id="addTeamBtn">+ Team Add Karo</button>
+<button id="pointsBtn">Points Table Banao</button>
+</div>
+<details><summary style="color:#999;cursor:pointer">AI ne jo text padha (debug)</summary><pre id="rawText"></pre></details>
+</div>
+
+<div class="box" id="resultBox" style="display:none">
+<h2>Points Table</h2>
+<table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th></tr></thead>
+<tbody id="tableBody"></tbody></table>
+<div class="center"><button id="copyBtn">Copy Table</button><p id="copyStatus"></p></div>
+</div>
+
+<p class="note">Built by Sajid Shujaullah, Founder of BLACK RAVEN ESPORTS | <a href="index.html">Simple Calculator</a></p>
 
 <script>
-const placementPoints = {1:10, 2:6, 3:5, 4:4, 5:3, 6:2, 7:1, 8:1};
-const uploads = { slot: [], result: [], lobby: [] };
-let teams = [];
+"use strict";
+/* ===== Pure parsers (tested against Sajid's real samples) ===== */
+function norm(s){return (s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+function groupLines(words){
+  const ws=words.filter(w=>w.text&&w.text.trim()).slice().sort((a,b)=>((a.bbox.y0+a.bbox.y1)/2)-((b.bbox.y0+b.bbox.y1)/2));
+  const lines=[];
+  for(const w of ws){
+    const cy=(w.bbox.y0+w.bbox.y1)/2, h=Math.max(8,w.bbox.y1-w.bbox.y0);
+    let line=lines.find(l=>Math.abs(l.cy-cy)<Math.max(h,l.h)*0.6);
+    if(!line){line={cy,h,words:[]};lines.push(line);}
+    line.words.push(w); line.cy=(line.cy*(line.words.length-1)+cy)/line.words.length;
+  }
+  lines.forEach(l=>l.words.sort((a,b)=>a.bbox.x0-b.bbox.x0));
+  return lines.sort((a,b)=>a.cy-b.cy);
+}
+function slotToken(t){const m=/^0?(\d{1,2})$/.exec(t.trim());if(!m)return null;const n=+m[1];return n>=1&&n<=30?n:null;}
 
-function addFiles(section, input) {
-  for (const file of input.files) uploads[section].push(file);
-  input.value = "";
-  renderFileList(section);
-  updateGenerateButton();
+/* Slotlist: rows of [slot][tag][team name], 1 or 2 columns. */
+function parseSlotlist(words){
+  const entries=[];
+  const lines=groupLines(words);
+  const candX=[];
+  lines.forEach(line=>line.words.forEach((w,i)=>{if(slotToken(w.text)!==null&&i>0)candX.push(w.bbox.x0);}));
+  const slotCols=candX.filter(x=>candX.filter(y=>Math.abs(y-x)<40).length>=2);
+  for(const line of lines){
+    const ws=line.words;
+    const starts=[];
+    ws.forEach((w,i)=>{const s=slotToken(w.text);
+      if(s!==null&&(i===0||slotCols.some(x=>Math.abs(x-w.bbox.x0)<40)))starts.push({i,slot:s});});
+    const segments=[];
+    if(starts.length&&starts[0].i>0)segments.push({slot:null,words:ws.slice(0,starts[0].i)});
+    starts.forEach((st,k)=>segments.push({slot:st.slot,words:ws.slice(st.i+1,k+1<starts.length?starts[k+1].i:ws.length)}));
+    if(!starts.length&&ws.length>=2)segments.push({slot:null,words:ws});
+    for(const seg of segments){
+      const toks=seg.words.map(w=>w.text.replace(/[|]/g,"")).filter(t=>/[A-Za-z0-9]/.test(t));
+      if(toks.length<1)continue;
+      let tag="",nameToks=toks;
+      if(toks.length>=2&&/^[A-Za-z0-9]{1,4}$/.test(toks[0])){tag=toks[0].toUpperCase();nameToks=toks.slice(1);}
+      const name=nameToks.join(" ").replace(/\s+/g," ").trim();
+      if(!name||/^(SLOT|LIST|PRESENTS|DEC|SAT|BGMI)$/i.test(name))continue;
+      if(seg.slot===null&&!/ESPORT|TEAM|CREW|WARRIOR|TRYOUT/i.test(name)&&toks.length<3)continue;
+      entries.push({slot:seg.slot,tag,name,truncated:/\.\./.test(name),inferred:false,x:seg.words[0].bbox.x0});
+    }
+  }
+  /* keep best entry per slot; infer missing slot from sequence neighbours */
+  const bySlot={},order=[];
+  for(const e of entries){
+    if(e.slot!==null){if(!bySlot[e.slot]){bySlot[e.slot]=e;order.push(e);}else if(e.name.length>bySlot[e.slot].name.length)bySlot[e.slot]=e;}
+    else order.push(e);
+  }
+  const list=order.filter(e=>e.slot===null||bySlot[e.slot]===e);
+  const xs=list.map(e=>e.x),mid=(Math.min(...xs)+Math.max(...xs))/2;
+  list.forEach((e,i)=>{
+    if(e.slot===null){
+      const same=x=>x.slot!==null&&(x.x<mid)===(e.x<mid);
+      const prev=list.slice(0,i).reverse().find(same);
+      const next=list.slice(i+1).find(same);
+      if(prev&&next&&next.slot>prev.slot){e.slot=prev.slot+1;e.inferred=true;}
+      /* no next neighbour in column = header/footer noise, drop it */
+    }
+  });
+  const seen={};
+  return list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
 }
 
-function removeFile(section, index) {
-  uploads[section].splice(index, 1);
-  renderFileList(section);
-  updateGenerateButton();
+/* Lobby: 3-column grid of team boxes; each player row ends "/N Eliminations".
+   Eliminations are read reliably; coloured slot numbers often are not, so
+   boxes are sequenced left-to-right, top-to-bottom from an anchor slot. */
+function isElimWord(t){return /minat|natons|natans|atans|ations|mansons|manons|timation|bmamans|satans|matans/i.test(t);}
+function elimValue(t){
+  let m=/^[/|\\]?(\d{1,2})$/.exec(t.trim()); if(m)return +m[1];
+  m=/^[/|\\](\d{1,2})/.exec(t.trim()); if(m)return +m[1];
+  return null;
+}
+function parseLobby(words,W,H,firstSlot){
+  const lines=groupLines(words);
+  const rows=[];
+  for(const line of lines){
+    /* split a visual line into up to 3 boxes by elimination markers */
+    let cur=[];
+    for(const w of line.words){
+      const prevTok=cur.length?cur[cur.length-1].text:null;
+      cur.push(w);
+      if(isElimWord(w.text)||(prevTok!==null&&elimValue(prevTok)!==null&&/^[A-Za-z]{3,}$/.test(w.text))){
+        let val=null,ignToks=[];
+        const merged=elimValue(cur[cur.length-1].text);
+        if(merged!==null&&isElimWord(cur[cur.length-1].text)){val=merged;ignToks=cur.slice(0,-1).map(x=>x.text);}
+        for(let i=cur.length-2;i>=0&&val===null;i--){
+          const v=elimValue(cur[i].text);
+          if(v!==null&&val===null){val=v;ignToks=cur.slice(0,i).map(x=>x.text);}
+        }
+        if(val===null)ignToks=cur.slice(0,-1).map(x=>x.text);
+        const ign=ignToks.filter(t=>/[A-Za-z]/.test(t)&&!/Remaining|Team/i.test(t)).join(" ").trim();
+        if(val!==null&&val>25)val=null;
+        if(ign)rows.push({x:w.bbox.x0,y:line.cy,ign,eliminations:val});
+        cur=[];
+      }
+    }
+  }
+  if(!rows.length)return[];
+  /* cluster x into columns */
+  const cols=[];
+  for(const r of rows.slice().sort((a,b)=>a.x-b.x)){
+    let c=cols.find(c=>Math.abs(c.x-r.x)<W*0.09);
+    if(!c){c={x:r.x,rows:[]};cols.push(c);}
+    c.rows.push(r);
+  }
+  cols.sort((a,b)=>a.x-b.x);
+  /* cluster y into box bands: gap between boxes > gap between player rows */
+  const ys=[...new Set(rows.map(r=>Math.round(r.y)))].sort((a,b)=>a-b);
+  const gaps=[];for(let i=1;i<ys.length;i++)gaps.push(ys[i]-ys[i-1]);
+  const med=gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length/2)]||H*0.05;
+  const bands=[];let band=[ys[0]];
+  for(let i=1;i<ys.length;i++){if(ys[i]-ys[i-1]>med*1.7){bands.push(band);band=[];}band.push(ys[i]);}
+  bands.push(band);
+  const bandOf=y=>bands.findIndex(b=>b.some(v=>Math.abs(v-y)<=med*0.6));
+  const boxes=[];
+  bands.forEach((b,bi)=>cols.forEach((c,ci)=>{
+    const rs=c.rows.filter(r=>bandOf(r.y)===bi).sort((a,b)=>a.y-b.y);
+    if(rs.length)boxes.push({col:ci,band:bi,players:rs.map(r=>({ign:r.ign,eliminations:r.eliminations})),
+      eliminations:rs.reduce((s,r)=>s+(r.eliminations||0),0),
+      missingElim:rs.some(r=>r.eliminations===null)});
+  }));
+  boxes.sort((a,b)=>a.band-b.band||a.col-b.col);
+  /* anchor: user-given first slot, else a readable slot number near a box */
+  let anchor=(firstSlot>=1&&firstSlot<=30)?firstSlot:null,anchorIdx=0;
+  if(anchor===null){
+    for(const w of words){
+      const s=slotToken(w.text);
+      if(s!==null&&w.confidence>=70&&w.bbox.y0>H*0.08){
+        const bi=bandOf((w.bbox.y0+w.bbox.y1)/2);
+        const ci=cols.reduce((best,c,i)=>Math.abs(c.x-w.bbox.x0)<Math.abs(cols[best].x-w.bbox.x0)?i:best,0);
+        const idx=boxes.findIndex(b=>b.band===bi&&b.col===ci);
+        if(idx>=0){anchor=s;anchorIdx=idx;break;}
+      }
+    }
+  }
+  boxes.forEach((b,i)=>{b.slot=anchor!==null?anchor+(i-anchorIdx):null;b.slotGuessed=anchor===null||i!==anchorIdx;});
+  return boxes;
 }
 
-function renderFileList(section) {
-  const list = document.getElementById(section + "List");
-  list.innerHTML = "";
-  uploads[section].forEach((file, i) => {
-    const div = document.createElement("div");
-    div.className = "fileItem";
-    div.innerHTML = "<span>" + (i+1) + ". " + file.name + "</span>" +
-      "<button class='removeBtn' onclick=\"removeFile('" + section + "'," + i + ")\">Remove</button>";
+/* Result: lines like "#3 TEAM NAME 12 Finishes" / "3. NAME /12 Eliminations".
+   Format varies, so anything unmatched is flagged, never invented. */
+function levenshtein(a,b){
+  const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);
+  for(let j=0;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];
+}
+function matchTeam(text,teams){
+  const n=norm(text);if(!n)return null;
+  let best=null,bestScore=0;
+  for(const t of teams){
+    const cands=[norm(t.tag),norm(t.name),norm(t.name.replace(/\.\.+/g,""))].filter(Boolean);
+    for(const c of cands){
+      let score=0;
+      if(n===c)score=100;
+      else if(c.length>=3&&(n.startsWith(c)||c.startsWith(n)))score=80;
+      else if(c.length>=4&&n.includes(c))score=70;
+      else{const d=levenshtein(n,c);score=Math.max(0,60-d*12);}
+      if(score>bestScore){bestScore=score;best=t;}
+    }
+  }
+  return bestScore>=55?{team:best,score:bestScore}:null;
+}
+function parseResult(words,teams){
+  const out=[];
+  for(const line of groupLines(words)){
+    const text=line.words.map(w=>w.text).join(" ");
+    if(/Remaining|Eliminations$/i.test(text)&&!/finish/i.test(text)&&line.words.length>6)continue;
+    let rank=null,finishes=null;
+    let m=/(?:^|\s)#?\s*(\d{1,2})(?:st|nd|rd|th)?\b/.exec(text);
+    if(m&&+m[1]>=1&&+m[1]<=30)rank=+m[1];
+    m=/[/|]?\s*(\d{1,2})\s*(?:finishes|finish|eliminations|kills)/i.exec(text);
+    if(m)finishes=+m[1];
+    const nameText=text.replace(/#?\d{1,2}(st|nd|rd|th)?/g," ").replace(/finishes|finish|eliminations|kills|points|pts/gi," ").trim();
+    if(rank===null&&finishes===null)continue;
+    const hit=nameText?matchTeam(nameText,teams):null;
+    out.push({rank,finishes,nameText,slot:hit?hit.team.slot:null,score:hit?hit.score:0,raw:text});
+  }
+  return out;
+}
+
+/* Sync: slotlist is the team list; lobby adds finishes by slot;
+   result adds rank (and finishes only if lobby missing). */
+function syncTeams(slotTeams,lobbyBoxes,resultRows){
+  const teams=slotTeams.map(t=>({...t,rank:null,finishes:null,players:[],flags:[]}));
+  const bySlot={};teams.forEach(t=>bySlot[t.slot]=t);
+  const unmatched=[];
+  for(const t of teams){
+    if(t.inferred)t.flags.push("Slot number guess hai, check karo");
+    if(t.truncated)t.flags.push("Naam slotlist mein kata hua tha, pura naam likh do");
+  }
+  const lobbyBySlot={};
+  for(const b of lobbyBoxes){
+    if(b.slot!==null&&bySlot[b.slot]){
+      const prev=lobbyBySlot[b.slot];
+      if(!prev||b.eliminations>prev.eliminations)lobbyBySlot[b.slot]=b;
+    }else unmatched.push({type:"lobby",box:b});
+  }
+  for(const slot in lobbyBySlot){
+    const t=bySlot[slot],b=lobbyBySlot[slot];
+    t.finishes=b.eliminations;t.players=b.players;
+    if(b.missingElim)t.flags.push("Ek player ke eliminations nahi padhe gaye");
+    if(b.slotGuessed)t.flags.push("Lobby slot sequence se guess hai");
+  }
+  for(const r of resultRows){
+    if(r.slot!==null&&bySlot[r.slot]){
+      const t=bySlot[r.slot];
+      if(r.rank!==null)t.rank=r.rank;
+      if(t.finishes===null&&r.finishes!==null)t.finishes=r.finishes;
+      if(r.score<80)t.flags.push("Result naam fuzzy match hai: "+r.nameText);
+    }else if(r.rank!==null||r.finishes!==null)unmatched.push({type:"result",row:r});
+  }
+  for(const t of teams){
+    if(t.rank===null)t.flags.push("Rank nahi mila — result photo check karke rank likho");
+    if(t.finishes===null){t.finishes=0;t.flags.push("Lobby mein team nahi mili — finishes 0 rakha hai, check karo");}
+  }
+  return{teams,unmatched};
+}
+function calcPoints(teams,placement,finishPts){
+  return teams.map(t=>{
+    const pp=(t.rank&&placement[t.rank-1])||0;
+    const fp=(t.finishes||0)*finishPts;
+    return{...t,placementPts:pp,finishPts:fp,total:pp+fp};
+  }).sort((a,b)=>b.total-a.total||b.finishes-a.finishes||(a.rank||99)-(b.rank||99));
+}
+/* ===== End pure parsers ===== */
+
+const uploads={slot:[],result:[],lobby:[]}; /* lobby items {file,firstSlot} */
+let reviewTeams=[];
+const $=id=>document.getElementById(id);
+const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
+
+[10,6,5,4,3,2,1,1].forEach((p,i)=>{
+  $("preset").innerHTML+="#"+(i+1)+' <input type="number" class="pp" value="'+p+'"> ';
+});
+["slot","result","lobby"].forEach(sec=>{
+  $(sec+"Input").addEventListener("change",e=>{
+    for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f,firstSlot:""}:f);
+    e.target.value="";renderFiles(sec);updateGate();
+  });
+});
+function renderFiles(sec){
+  const list=$(sec+"List");list.innerHTML="";
+  uploads[sec].forEach((item,i)=>{
+    const f=sec==="lobby"?item.file:item;
+    const div=document.createElement("div");div.className="fileItem";
+    let html="<span>"+(i+1)+". "+f.name+"</span>";
+    if(sec==="lobby")html+='<span>Pehla slot: <input type="number" min="1" max="30" value="'+item.firstSlot+'" style="width:52px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px" onchange="uploads.lobby['+i+'].firstSlot=this.value"></span>';
+    html+='<button class="removeBtn">Remove</button>';
+    div.innerHTML=html;
+    div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);updateGate();};
     list.appendChild(div);
   });
+  $(sec+"Count").textContent="("+uploads[sec].length+" photo)";
 }
-
-function updateGenerateButton() {
-  const ready = uploads.slot.length && uploads.result.length && uploads.lobby.length;
-  document.getElementById("generateBtn").disabled = !ready;
-  document.getElementById("status").innerText = ready
-    ? "Teeno section ready hain. Generate Result dabao."
-    : "Teeno section mein kam se kam 1-1 photo upload karo. (Slotlist: " + uploads.slot.length +
-      ", Result: " + uploads.result.length + ", Lobby: " + uploads.lobby.length + ")";
+function updateGate(){
+  const missing=["slot","result","lobby"].filter(s=>!uploads[s].length);
+  $("generateBtn").disabled=missing.length>0;
+  $("status").textContent=missing.length
+    ?"Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai. Teeno section mein kam se kam 1-1 photo chahiye."
+    :"Teeno section ready hain. Generate Result dabao.";
 }
+updateGate();
 
-async function ocrFiles(files, label, status) {
-  let players = [];
-  for (let i = 0; i < files.length; i++) {
-    status.innerText = label + " screenshot " + (i+1) + " / " + files.length + " padh raha hai...";
-    const img = await preprocess(files[i]);
-    const result = await Tesseract.recognize(img, "eng", { tessedit_pageseg_mode: "6" });
-    document.getElementById("rawText").innerText += "--- " + label + " " + (i+1) + " ---\n" + result.data.text + "\n";
-    players = players.concat(parsePlayers(result.data.text));
-  }
-  return dedupePlayers(players);
-}
-
-async function generateResult() {
-  const status = document.getElementById("status");
-  const btn = document.getElementById("generateBtn");
-  btn.disabled = true;
-  document.getElementById("rawText").innerText = "";
-  try {
-    await ocrFiles(uploads.slot, "Slotlist", status);
-    const resultPlayers = await ocrFiles(uploads.result, "Result", status);
-    await ocrFiles(uploads.lobby, "Lobby", status);
-    teams = groupTeams(resultPlayers);
-    if (!teams.length) {
-      status.innerText = "Result screenshots se koi team nahi mili. Saaf original screenshot try karo.";
-    } else {
-      status.innerText = teams.length + " teams mil gayi. Table check karo.";
-      renderTable();
+function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
+async function prep(file,mode){
+  const img=await loadImage(file);
+  const scale=img.width<1600?2:1;
+  const c=document.createElement("canvas");c.width=img.width*scale;c.height=img.height*scale;
+  const ctx=c.getContext("2d");ctx.drawImage(img,0,0,c.width,c.height);
+  if(mode==="threshold"){
+    const d=ctx.getImageData(0,0,c.width,c.height);
+    for(let i=0;i<d.data.length;i+=4){
+      const g=0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2];
+      const v=g>140?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;
     }
-  } catch (e) {
-    status.innerText = "Photo padhne mein problem aayi. Phir try karo.";
+    ctx.putImageData(d,0,0);
   }
-  btn.disabled = false;
+  return{url:c.toDataURL("image/png"),w:c.width,h:c.height};
+}
+async function ocr(file,mode,label){
+  const p=await prep(file,mode);
+  const {data}=await Tesseract.recognize(p.url,"eng");
+  $("rawText").textContent+="--- "+label+" ---\n"+data.text+"\n";
+  return{words:data.words,w:p.w,h:p.h};
 }
 
-function preprocess(file) {
-  return new Promise(resolve => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      const scale = 2;
-      const canvas = document.createElement("canvas");
-      canvas.width = image.width * scale;
-      canvas.height = image.height * scale;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < data.data.length; i += 4) {
-        const gray = 0.299*data.data[i] + 0.587*data.data[i+1] + 0.114*data.data[i+2];
-        const v = 255 - gray;
-        data.data[i] = data.data[i+1] = data.data[i+2] = v;
-      }
-      ctx.putImageData(data, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.src = url;
-  });
-}
+$("generateBtn").onclick=async()=>{
+  const btn=$("generateBtn");btn.disabled=true;$("rawText").textContent="";
+  try{
+    let slotTeams=[];
+    for(let i=0;i<uploads.slot.length;i++){
+      $("status").textContent="Slotlist photo "+(i+1)+"/"+uploads.slot.length+" padh raha hai...";
+      const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
+      slotTeams=slotTeams.concat(parseSlotlist(r.words));
+    }
+    const seen={};slotTeams=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
+    if(!slotTeams.length){$("status").textContent="Slotlist se koi team nahi mili. Saaf original slotlist photo try karo.";btn.disabled=false;return;}
 
-function parsePlayers(text) {
-  const players = [];
-  const re = /([A-Za-z][A-Za-z0-9xX]{2,}(?:[ _.\-][A-Za-z0-9]+)?)\s*[/|]?\s*(\d{1,2})\s*(?:f\w{3,8}|e\w{6,12})/gi;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    const nm = m[1].trim();
-    if (!/elimin|finish|himinat|ehminat/i.test(nm) && Number(m[2]) <= 20)
-      players.push({ name: nm, finishes: Number(m[2]) });
+    let boxes=[];
+    for(let i=0;i<uploads.lobby.length;i++){
+      $("status").textContent="Lobby photo "+(i+1)+"/"+uploads.lobby.length+" padh raha hai...";
+      const r=await ocr(uploads.lobby[i].file,"threshold","Lobby "+(i+1));
+      boxes=boxes.concat(parseLobby(r.words,r.w,r.h,parseInt(uploads.lobby[i].firstSlot)||null));
+    }
+    let resultRows=[];
+    for(let i=0;i<uploads.result.length;i++){
+      $("status").textContent="Result photo "+(i+1)+"/"+uploads.result.length+" padh raha hai...";
+      const r=await ocr(uploads.result[i],"threshold","Result "+(i+1));
+      resultRows=resultRows.concat(parseResult(r.words,slotTeams));
+    }
+    const synced=syncTeams(slotTeams,boxes,resultRows);
+    reviewTeams=synced.teams;
+    renderReview(synced.unmatched);
+    $("status").textContent=reviewTeams.length+" teams mili. Neeche check karke theek karo, phir Points Table Banao dabao.";
+    $("reviewBox").style.display="block";
+    $("reviewBox").scrollIntoView({behavior:"smooth"});
+  }catch(e){
+    $("status").textContent="Photo padhne mein problem aayi. Internet check karke phir try karo.";
   }
-  return players;
-}
+  btn.disabled=false;updateGate();
+};
 
-function dedupePlayers(players) {
-  const seen = {};
-  return players.filter(p => {
-    const key = p.name.toLowerCase();
-    if (seen[key]) return false;
-    seen[key] = true;
-    return true;
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");}
+function renderReview(unmatched){
+  $("unmatched").innerHTML=unmatched&&unmatched.length
+    ?'<p class="flag">⚠ Match nahi hua: '+unmatched.map(u=>u.type==="lobby"
+      ?"Lobby box (slot "+(u.box.slot==null?"?":u.box.slot)+", "+u.box.eliminations+" eliminations, players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+")"
+      :"Result line: "+esc(u.row.raw)).join("<br>⚠ ")+"</p>":"";
+  const body=$("reviewBody");body.innerHTML="";
+  reviewTeams.forEach((t,i)=>{
+    const tr=document.createElement("tr");
+    if(t.flags.length)tr.className="flagged";
+    tr.innerHTML=
+      '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
+      '<td><input class="tag" value="'+esc(t.tag)+'" data-f="tag"></td>'+
+      '<td><input class="team" value="'+esc(t.name)+'" data-f="name"></td>'+
+      '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="?" data-f="rank"></td>'+
+      '<td><input type="number" value="'+t.finishes+'" data-f="finishes"></td>'+
+      '<td class="flag">'+t.flags.map(esc).join("<br>")+(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)+" ("+(p.eliminations==null?"?":p.eliminations)+")").join(", "):"")+'</td>'+
+      '<td><button class="removeBtn">✕</button></td>';
+    tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
+      const f=inp.dataset.f;
+      t[f]=(f==="tag"||f==="name")?inp.value:(inp.value===""?null:+inp.value);
+      if(f==="rank"||f==="finishes")t.flags=t.flags.filter(x=>!/Rank nahi|Lobby mein/.test(x));
+    });
+    tr.querySelector(".removeBtn").onclick=()=>{reviewTeams.splice(i,1);renderReview([]);};
+    body.appendChild(tr);
   });
 }
-
-function teamPrefix(name) {
-  const m = name.match(/^([A-Za-z]{2,5})[xX]/);
-  if (m) return m[1].toUpperCase();
-  return name.split(" ")[0].toUpperCase();
-}
-
-function groupTeams(players) {
-  const map = {};
-  const order = [];
-  for (const p of players) {
-    const t = teamPrefix(p.name);
-    if (!map[t]) { map[t] = { team: t, rank: order.length + 1, finishes: 0 }; order.push(t); }
-    map[t].finishes += p.finishes;
-  }
-  return order.map(t => map[t]);
-}
-
-function renderTable() {
-  const body = document.getElementById("tableBody");
-  body.innerHTML = "";
-  teams.forEach((t, i) => {
-    const pts = placementPoints[t.rank] || 0;
-    const row = document.createElement("tr");
-    row.innerHTML =
-      "<td>" + (i+1) + "</td>" +
-      "<td><input class='team' value='" + t.team + "' onchange='updateTeam(" + i + ",\"team\",this.value)'></td>" +
-      "<td><input type='number' value='" + t.rank + "' onchange='updateTeam(" + i + ",\"rank\",this.value)'></td>" +
-      "<td><input type='number' value='" + t.finishes + "' onchange='updateTeam(" + i + ",\"finishes\",this.value)'></td>" +
-      "<td>" + pts + "</td><td><b>" + (pts + t.finishes) + "</b></td>";
-    body.appendChild(row);
-  });
-  document.getElementById("resultBox").style.display = "block";
-}
-
-function updateTeam(i, field, value) {
-  teams[i][field] = field === "team" ? value : Number(value);
-  renderTable();
-}
-
-function sortTable() {
-  teams.sort((a, b) => ((placementPoints[b.rank]||0) + b.finishes) - ((placementPoints[a.rank]||0) + a.finishes));
-  renderTable();
-}
-
-function copyTable() {
-  let text = "BLACK RAVEN ESPORTS — Points Table\n";
-  teams.forEach((t, i) => {
-    const pts = placementPoints[t.rank] || 0;
-    text += (i+1) + ". " + t.team + " — Rank #" + t.rank + " — " + t.finishes + " finishes — " + (pts + t.finishes) + " points\n";
-  });
-  navigator.clipboard.writeText(text);
-  document.getElementById("copyStatus").innerText = "Table copy ho gaya. Kahin bhi paste kar do.";
-}
+$("addTeamBtn").onclick=()=>{
+  reviewTeams.push({slot:reviewTeams.length?Math.max(...reviewTeams.map(t=>t.slot))+1:1,tag:"",name:"",rank:null,finishes:0,players:[],flags:["Haath se add ki gayi team"]});
+  renderReview([]);
+};
+$("pointsBtn").onclick=()=>{
+  const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
+  const rows=calcPoints(reviewTeams,placement,+$("finishPts").value||0);
+  $("tableBody").innerHTML=rows.map((t,i)=>
+    "<tr><td>"+(i+1)+"</td><td>"+esc(t.name||t.tag)+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td></tr>"
+  ).join("");
+  $("resultBox").style.display="block";
+  $("resultBox").scrollIntoView({behavior:"smooth"});
+  $("copyBtn").onclick=()=>{
+    const text="BLACK RAVEN ESPORTS — Points Table\n"+rows.map((t,i)=>
+      (i+1)+". "+(t.name||t.tag)+" — Rank "+(t.rank==null?"?":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points").join("\n");
+    navigator.clipboard.writeText(text);
+    $("copyStatus").textContent="Table copy ho gaya. Kahin bhi paste kar do.";
+  };
+};
 </script>
 </body>
 </html>
