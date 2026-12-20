@@ -45,12 +45,12 @@ Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf ori
 <div id="slotList"></div></div>
 
 <div class="box"><h2>2. Result Screenshots <span class="count" id="resultCount">(0 photo)</span></h2>
-<p>Match result wale screenshots upload karo — left mein rank 1-2, right gold panel mein baaki ranks. Right panel scroll karke har page ki photo daal do; rank 1-2 har photo mein repeat hote hain, wo khud dedupe ho jayenge. Result mein team naam nahi hota, players ke naam se lobby slot se match hoga.</p>
+<p>Match result wale screenshots upload karo — left mein rank 1-2, right gold panel mein baaki ranks. Right panel scroll karke har page ki photo daal do — <b>18 teams hain to lagbhag 6 result photo</b> lagegi (har photo mein 3 rank), kam photo daali to beech ke rank gayab rahenge aur table mein ? aayega; rank 1-2 har photo mein repeat hote hain, wo khud dedupe ho jayenge. Result mein team naam nahi hota, players ke naam se lobby slot se match hoga.</p>
 <input type="file" id="resultInput" accept="image/*" multiple>
 <div id="resultList"></div></div>
 
 <div class="box"><h2>3. Lobby Screenshots <span class="count" id="lobbyCount">(0 photo)</span></h2>
-<p>Match ke baad wale lobby screenshots (players + Eliminations wale) upload karo. Har photo ke saamne us photo ka <b>pehla slot number</b> likh do to sync pakka hoga (jaise photo mein pehla box slot 07 hai to 7).</p>
+<p>Match ke baad wale lobby screenshots (players + Eliminations wale) upload karo. Har photo ke saamne us photo ka <b>pehla slot number</b> likh do to sync pakka hoga (jaise photo mein pehla box slot 07 hai to 7). <b>Ye khali chhoda ya galat likha to poora match shift ho jayega</b> — rank galat team ko chala jayega. Blank chhoda to tool player naam se guess karega aur flag lagayega.</p>
 <input type="file" id="lobbyInput" accept="image/*" multiple>
 <div id="lobbyList"></div></div>
 
@@ -67,7 +67,7 @@ Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf ori
 <div class="box" id="reviewBox" style="display:none">
 <h2>Check Karo, Phir Points Banao</h2>
 <p class="note">Peeli row = kuch match nahi hua / guess hai. Rank, finishes, naam — sab yahin theek kar sakte ho.</p>
-<div id="unmatched"></div>
+<div id="completeness"></div><div id="unmatched"></div>
 <table><thead><tr><th>Slot</th><th>Tag</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
 <tbody id="reviewBody"></tbody></table>
 <div class="center">
@@ -79,7 +79,7 @@ Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf ori
 
 <div class="box" id="resultBox" style="display:none">
 <h2>Points Table</h2>
-<table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th></tr></thead>
+<table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
 <tbody id="tableBody"></tbody></table>
 <div class="center"><button id="copyBtn">Copy Table</button><p id="copyStatus"></p></div>
 </div>
@@ -157,7 +157,14 @@ function parseSlotlist(words){
     }
   });
   const seen={};
-  return list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
+  const out=list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
+  for(const e of out){
+    /* OCR kabhi tag ko naam ke aage jod deta hai: "BS BLUE STAR..." */
+    if(e.tag&&e.name.toUpperCase().startsWith(e.tag+" "))e.name=e.name.slice(e.tag.length+1);
+    e.name=e.name.replace(/([A-Za-z])ESPOR/g,"$1 ESPOR").replace(/([A-Za-z])ESP(\.\.\.)?$/g,"$1 ESP$2")
+      .replace(/\s+/g," ").trim();
+  }
+  return out;
 }
 
 /* Lobby: 3-column grid of team boxes; each player row ends "/N Eliminations".
@@ -424,6 +431,28 @@ function matchResultTeam(rt,lobbyBoxes,slotTeams){
   return best&&best.matched>=2?best:null;
 }
 
+/* Lobby photo ka pehla slot blank ho to anchor guess karo: har box ke player
+   tag-prefix (NMC, We, 4Tx) ko slotlist tag/naam se milao, vote se anchor.
+   2+ vote ek hi anchor par hon tabhi lagao, warna slot null + flag. */
+function inferLobbyAnchor(boxes,slotTeams){
+  if(!boxes.length||boxes[0].slot!==null)return boxes;
+  const votes={};
+  boxes.forEach((b,i)=>{
+    const prefixes=b.players.map(p=>norm(p.ign).slice(0,3)).filter(x=>x.length>=2);
+    for(const t of slotTeams){
+      const tag=norm(t.tag),name=norm(t.name.replace(/\.\.+/g,""));
+      const hits=prefixes.filter(px=>(tag.length>=2&&(px.startsWith(tag)||tag.startsWith(px.slice(0,2))))||(name&&px.length>=3&&name.includes(px))).length;
+      if(hits>=2){const anchor=t.slot-i;votes[anchor]=(votes[anchor]||0)+hits;}
+    }
+  });
+  let best=null,bestVotes=0;
+  for(const a in votes)if(votes[a]>bestVotes){bestVotes=votes[a];best=+a;}
+  if(best!==null&&bestVotes>=4&&best>=1&&best<=30){
+    boxes.forEach((b,i)=>{b.slot=best+i;b.slotGuessed=true;b.anchorInferred=true;});
+  }
+  return boxes;
+}
+
 /* Sync: slotlist is the team list; lobby adds players/eliminations by slot;
    result adds rank by player-IGN match. Finishes: result sum wins when every
    player was read, else lobby eliminations; a mismatch is flagged. */
@@ -446,19 +475,51 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     const t=bySlot[slot],b=lobbyBySlot[slot];
     t.players=b.players;t.lobbyFinishes=b.eliminations;
     if(b.missingElim)t.flags.push("Ek player ke eliminations nahi padhe gaye");
-    if(b.slotGuessed)t.flags.push("Lobby slot sequence se guess hai");
+    if(b.anchorInferred)t.flags.push("Lobby ka pehla slot player naam se guess kiya hai — photo ka pehla slot check karo");
+    else if(b.slotGuessed)t.flags.push("Lobby slot sequence se guess hai");
   }
-  const usedSlots={};
   const sorted=resultTeams.slice().sort((a,b)=>(a.rank||99)-(b.rank||99));
+  /* Global assignment: sabse pakka match pehle, taaki kamzor match kisi
+     team ka slot na chura le (Sajid ke test mein #5 galat team ko gaya tha). */
+  const candidates=[];
   for(const rt of sorted){
-    const hit=matchResultTeam(rt,lobbyBoxes.filter(b=>!usedSlots[b.slot]),slotTeams.filter(t=>!usedSlots[t.slot]));
-    if(hit&&bySlot[hit.slot]){
-      usedSlots[hit.slot]=1;
-      const t=bySlot[hit.slot];
+    const scored=[];
+    for(const b of lobbyBoxes){
+      if(b.slot===null||!bySlot[b.slot])continue;
+      let score=0,matched=0;
+      for(const p of rt.players){
+        const sc=Math.max(0,...b.players.map(q=>ignSimilarity(p.ign,q.ign)));
+        if(sc>=62){score+=sc;matched++;}
+      }
+      if(matched>=2||score>=88)scored.push({slot:b.slot,score,matched,via:"players"});
+    }
+    scored.sort((a,b)=>b.score-a.score);
+    if(scored.length)candidates.push({rt,hit:scored[0],second:scored[1]||null});
+    else{
+      const hit=matchResultTeam(rt,[],slotTeams);
+      if(hit)candidates.push({rt,hit,second:null});
+      else unmatched.push({type:"result",team:rt});
+    }
+  }
+  candidates.sort((a,b)=>b.hit.score-a.hit.score);
+  const usedSlots={},assignedRanks={};
+  for(const c of candidates){
+    if(usedSlots[c.hit.slot]){unmatched.push({type:"result",team:c.rt});continue;}
+    usedSlots[c.hit.slot]=1;assignedRanks[c.rt.rank]=1;
+    const rt=c.rt,hit=c.hit,t=bySlot[hit.slot];
+    {
       t.rank=rt.rank;
       if(rt.rankInferred)t.flags.push("Rank sequence se guess hai ("+(rt.rankRead?("photo mein "+rt.rankRead+" padha gaya"):"numeral nahi padha gaya")+"), check karo");
       if(hit.via==="tag")t.flags.push("Result team tag se match hui hai, players se nahi — check karo");
       else if(hit.matched<3)t.flags.push("Result team sirf "+hit.matched+" player naam se match hui — check karo");
+      if(c.second&&c.second.score>=hit.score-25)t.flags.push("Dusri team (slot "+c.second.slot+") bhi itni hi match ho rahi thi — ye rank sahi team ko gaya hai ya nahi, check karo");
+      /* prefix cross-check: lobby slot galat likha ho to players kisi aur
+         team ke honge; unke tag-prefix assigned team se nahi milenge */
+      const prefixes=rt.players.map(p=>norm(p.ign).slice(0,3)).filter(x=>x.length>=2);
+      const tag=norm(t.tag),nm=norm(t.name.replace(/\.\.+/g,""));
+      const prefixHits=prefixes.filter(px=>(tag.length>=2&&(px.startsWith(tag)||tag.startsWith(px.slice(0,2))))||(nm&&px.length>=3&&nm.includes(px))).length;
+      if(hit.via==="players"&&prefixHits===0&&prefixes.length>=3)
+        t.flags.push("Shak: in players ke tag is team se nahi milte — lobby photo ka pehla slot galat ho sakta hai, check karo");
       t.resultPlayers=rt.players;
       if(rt.finishes!==null){
         t.finishes=rt.finishes;
@@ -476,8 +537,6 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
         t.finishes=rt.partialFinishes;
         t.flags.push("Finishes adhoore padhe gaye, jo mila wahi rakha hai — check karo");
       }
-    }else{
-      unmatched.push({type:"result",team:rt});
     }
   }
   for(const t of teams){
@@ -488,6 +547,16 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     }
   }
   return{teams,unmatched};
+}
+function completenessReport(teams,resultTeams,unmatched){
+  const ranks=resultTeams.map(t=>t.rank).filter(r=>r!==null);
+  const maxRank=ranks.length?Math.max(...ranks):0;
+  const missingRanks=[];
+  for(let r=1;r<=maxRank;r++)if(!ranks.includes(r))missingRanks.push(r);
+  return{maxRank,missingRanks,
+    noRankTeams:teams.filter(t=>t.rank===null).map(t=>t.name),
+    unmatchedResult:unmatched.filter(u=>u.type==="result").map(u=>u.team.rank),
+    flagged:teams.filter(t=>t.flags.length).length};
 }
 function calcPoints(teams,placement,finishPts){
   return teams.map(t=>{
@@ -563,14 +632,24 @@ async function prep(file,mode){
   }
   return{url:c.toDataURL("image/png"),w:c.width,h:c.height};
 }
+let ocrWorker=null;
 async function ocr(file,mode,label){
   const p=await prep(file,mode);
-  const {data}=await Tesseract.recognize(p.url,"eng");
+  let data;
+  try{
+    if(!ocrWorker)ocrWorker=await Tesseract.createWorker("eng");
+    data=(await ocrWorker.recognize(p.url)).data;
+  }catch(e){
+    data=(await Tesseract.recognize(p.url,"eng")).data;
+  }
   $("rawText").textContent+="--- "+label+" ---\n"+data.text+"\n";
   return{words:data.words,w:p.w,h:p.h};
 }
 
 $("generateBtn").onclick=async()=>{
+  const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
+  if(blankLobby&&!confirm("⚠ "+blankLobby+" lobby photo ka pehla slot khali hai.\n\nTool player naam se guess karega, par galat guess se rank galat team ko ja sakta hai. Pakka karne ke liye har lobby photo ke saamne uska pehla slot number likh do.\n\nPhir bhi Generate karun?"))return;
+  if(uploads.result.length<3&&!confirm("⚠ Sirf "+uploads.result.length+" result photo hai.\n\nHar result photo mein sirf 3 rank aate hain (rank 1-2 repeat). 18 teams ke liye lagbhag 6 photo chahiye, warna beech ke ranks table mein ? rahenge.\n\nPhir bhi Generate karun?"))return;
   const btn=$("generateBtn");btn.disabled=true;$("rawText").textContent="";
   try{
     let slotTeams=[];
@@ -586,7 +665,9 @@ $("generateBtn").onclick=async()=>{
     for(let i=0;i<uploads.lobby.length;i++){
       $("status").textContent="Lobby photo "+(i+1)+"/"+uploads.lobby.length+" padh raha hai...";
       const r=await ocr(uploads.lobby[i].file,"threshold","Lobby "+(i+1));
-      boxes=boxes.concat(parseLobby(r.words,r.w,r.h,parseInt(uploads.lobby[i].firstSlot)||null));
+      let lb=parseLobby(r.words,r.w,r.h,parseInt(uploads.lobby[i].firstSlot)||null);
+      lb.forEach(b=>b.page=i);
+      boxes=boxes.concat(lb);
     }
     let resultTeams=[];
     for(let i=0;i<uploads.result.length;i++){
@@ -597,7 +678,17 @@ $("generateBtn").onclick=async()=>{
       resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r2.words},{words:r3.words,names:true}]));
     }
     resultTeams=dedupeResultTeams(resultTeams);
+    /* blank first-slot wali lobby pages ko player-prefix vote se anchor karo */
+    const byPage={};
+    boxes.forEach(b=>{(byPage[b.page]=byPage[b.page]||[]).push(b);});
+    Object.values(byPage).forEach(pageBoxes=>inferLobbyAnchor(pageBoxes,slotTeams));
     const synced=syncTeams(slotTeams,boxes,resultTeams);
+    const comp=completenessReport(synced.teams,resultTeams,synced.unmatched);
+    let warn="";
+    if(comp.missingRanks.length)warn+="⚠ Result photo kam hain: rank "+comp.missingRanks.join(", ")+" ki photo nahi mili. Right panel scroll karke wo pages bhi daalo.<br>";
+    if(comp.noRankTeams.length)warn+="⚠ "+comp.noRankTeams.length+" teams ka rank nahi mila: "+comp.noRankTeams.join(", ")+".<br>";
+    if(comp.unmatchedResult.length)warn+="⚠ Rank "+comp.unmatchedResult.join(", ")+" wali team kisi slot se match nahi hui — neeche se haath se assign kar do.<br>";
+    $("completeness").innerHTML=warn?'<p class="flag" style="font-size:15px">'+warn+"</p>":'<p class="flag" style="color:#7dd87d;font-size:15px">✓ Saare ranks mil gaye.</p>';
     reviewTeams=synced.teams;
     renderReview(synced.unmatched);
     $("status").textContent=reviewTeams.length+" teams mili. Neeche check karke theek karo, phir Points Table Banao dabao.";
@@ -610,11 +701,16 @@ $("generateBtn").onclick=async()=>{
 };
 
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");}
+let lastUnmatched=[];
 function renderReview(unmatched){
-  $("unmatched").innerHTML=unmatched&&unmatched.length
-    ?'<p class="flag">⚠ Match nahi hua: '+unmatched.map(u=>u.type==="lobby"
-      ?"Lobby box (slot "+(u.box.slot==null?"?":u.box.slot)+", "+u.box.eliminations+" eliminations, players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+")"
-      :"Result rank "+(u.team.rank==null?"?":"#"+u.team.rank)+" team match nahi hui — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+". Slotlist/lobby photo mein ye team hai to rank haath se likh do.").join("<br>⚠ ")+"</p>":"";
+  lastUnmatched=unmatched||[];
+  $("unmatched").innerHTML=lastUnmatched.length
+    ?'<p class="flag">⚠ Match nahi hua:</p>'+lastUnmatched.map((u,ui)=>u.type==="lobby"
+      ?'<p class="flag">⚠ Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", "+u.box.eliminations+" eliminations, players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+")</p>"
+      :'<p class="flag">⚠ Result rank '+(u.team.rank==null?"?":"#"+u.team.rank)+" team match nahi hui — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+
+       '<br>Ye kis team ki hai? <select id="assignSel'+ui+'" style="background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px">'+
+       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(t.name)+"</option>").join("")+
+       '</select> <button class="smallBtn" onclick="assignUnmatched('+ui+')">Is team ko ye rank do</button></p>').join(""):"";
   const body=$("reviewBody");body.innerHTML="";
   reviewTeams.forEach((t,i)=>{
     const tr=document.createElement("tr");
@@ -632,25 +728,38 @@ function renderReview(unmatched){
       t[f]=(f==="tag"||f==="name")?inp.value:(inp.value===""?null:+inp.value);
       if(f==="rank"||f==="finishes")t.flags=t.flags.filter(x=>!/Rank nahi|Lobby mein/.test(x));
     });
-    tr.querySelector(".removeBtn").onclick=()=>{reviewTeams.splice(i,1);renderReview([]);};
+    tr.querySelector(".removeBtn").onclick=()=>{reviewTeams.splice(i,1);renderReview(lastUnmatched);};
     body.appendChild(tr);
   });
 }
+function assignUnmatched(ui){
+  const u=lastUnmatched[ui];if(!u||u.type!=="result")return;
+  const t=reviewTeams[+$("assignSel"+ui).value];if(!t)return;
+  t.rank=u.team.rank;
+  t.finishes=u.team.finishes!==null?u.team.finishes:u.team.partialFinishes;
+  t.flags=t.flags.filter(x=>!/Rank nahi|Result mein team nahi|Lobby\/result/.test(x));
+  t.flags.push("Rank haath se assign kiya gaya hai");
+  lastUnmatched.splice(ui,1);
+  renderReview(lastUnmatched);
+}
 $("addTeamBtn").onclick=()=>{
   reviewTeams.push({slot:reviewTeams.length?Math.max(...reviewTeams.map(t=>t.slot))+1:1,tag:"",name:"",rank:null,finishes:0,players:[],flags:["Haath se add ki gayi team"]});
-  renderReview([]);
+  renderReview(lastUnmatched);
 };
 $("pointsBtn").onclick=()=>{
+  const noRank=reviewTeams.filter(t=>t.rank===null);
+  if(noRank.length&&!confirm("⚠ "+noRank.length+" teams ka rank abhi bhi ? hai: "+noRank.map(t=>t.name).join(", ")+"\n\nInke placement points 0 rahenge aur table mein ⚠ lagega. Pehle result photo aur daal do ya rank haath se likh do.\n\nPhir bhi Points Table banaun?"))return;
   const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
   const rows=calcPoints(reviewTeams,placement,+$("finishPts").value||0);
-  $("tableBody").innerHTML=rows.map((t,i)=>
-    "<tr><td>"+(i+1)+"</td><td>"+esc(t.name||t.tag)+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td></tr>"
-  ).join("");
+  $("tableBody").innerHTML=rows.map((t,i)=>{
+    const check=t.rank===null?"⚠ rank ?":(t.flags&&t.flags.length?"⚠ check":"");
+    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(t.name||t.tag)+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
+  }).join("");
   $("resultBox").style.display="block";
   $("resultBox").scrollIntoView({behavior:"smooth"});
   $("copyBtn").onclick=()=>{
     const text="BLACK RAVEN ESPORTS — Points Table\n"+rows.map((t,i)=>
-      (i+1)+". "+(t.name||t.tag)+" — Rank "+(t.rank==null?"?":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points").join("\n");
+      (i+1)+". "+(t.name||t.tag)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" ⚠ rank check karo":"")).join("\n");
     navigator.clipboard.writeText(text);
     $("copyStatus").textContent="Table copy ho gaya. Kahin bhi paste kar do.";
   };
