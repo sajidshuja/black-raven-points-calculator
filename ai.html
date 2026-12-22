@@ -26,6 +26,10 @@
   td{border-bottom:1px solid #333;padding:6px 4px;text-align:center}
   td input{width:56px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:6px;text-align:center}
   td input.team{width:150px;text-align:left} td input.tag{width:52px}
+  td input.player{width:132px;text-align:left;margin:2px}
+  .playerCell{text-align:left}
+  .playerDel{background:#c0392b;color:#fff;padding:2px 7px;font-size:11px;margin:2px}
+  .playerAdd{background:#333;color:#ffd400;padding:4px 10px;font-size:12px;margin:2px}
   tr.flagged td{background:#3a2400}
   .flag{color:#ffb347;font-size:12px;text-align:left}
   .note{color:#999;font-size:14px;text-align:center}
@@ -63,7 +67,7 @@
 <body>
 <h1>BLACK RAVEN ESPORTS</h1>
 <h2>AI Points Calculator — BGMI Scrims</h2>
-<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v7</p>
+<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v8</p>
 <p class="note">Kya banana hai, pehle wo chuno. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
 <div class="box center" id="homeBox">
@@ -154,7 +158,21 @@
 <div class="box" id="lobbySection" style="display:none"><h2>3. Lobby Screenshots <span class="count" id="lobbyCount">(0 photo)</span></h2>
 <p>Lobby screenshots upload karo — lobby se sirf ye padha jayega ki kis slot mein kaun se player hain. <b>Lobby se elimination points bilkul nahi padhe jayenge</b>, finishes sirf result screenshot se aayenge. Har photo ke saamne us photo ka <b>pehla slot number</b> likh do to sync pakka hoga (jaise photo mein pehla box slot 07 hai to 7). <b>Ye khali chhoda ya galat likha to poora match shift ho jayega</b> — rank galat team ko chala jayega. Blank chhoda to tool player naam se guess karega aur flag lagayega.</p>
 <input type="file" id="lobbyInput" accept="image/*" multiple>
-<div id="lobbyList"></div><div id="lobbyStatus"></div></div>
+<div id="lobbyList"></div>
+<div class="center"><button id="lobbyCheckBtn" disabled>Lobby Check Karo</button>
+<p class="note">Lobby photo submit karne ke baad <b>Lobby Check Karo</b> dabao — har slot ke player join naam dikhenge. Naam sahi lagein to <b>Lobby Sahi Hai — Confirm</b> dabao, tabhi PT banega. Isse confirmation milega ki lobby SS sahi hai.</p></div>
+<div id="lobbyStatus"></div>
+<div id="lobbyCheckBox" style="display:none">
+<p class="note" style="font-size:16px"><b>Lobby Check</b> — har slot ke saamne us slot ke player join naam hain. Galat padha naam yahi theek karo, player add/delete bhi kar sakte ho, box ka slot galat laga ho to slot number badal do. Sab sahi lage to neeche <b>Lobby Sahi Hai — Confirm</b> dabao.</p>
+<table><thead><tr><th>Slot</th><th>Team</th><th>Player Join Naam</th><th>Note</th></tr></thead>
+<tbody id="lobbyCheckBody"></tbody></table>
+<p class="note" style="font-size:16px">Upar wali lobby sahi hai?</p>
+<div class="center">
+<button class="verifiedBtn" id="lobbyConfirmBtn">✓ Lobby Sahi Hai — Confirm</button>
+<button class="notVerifiedBtn" id="lobbyNotConfirmBtn">✕ Lobby Galat Hai</button>
+<p id="lobbyConfirmStatus" class="note"></p>
+</div>
+</div></div>
 
 <div class="box" id="placementSection" style="display:none"><h2>Placement Points</h2>
 <div class="preset" id="preset"></div>
@@ -1015,6 +1033,84 @@ function completenessReport(teams,resultTeams,unmatched){
     unmatchedResult:unmatched.filter(u=>u.type==="result").map(u=>u.team.rank),
     flagged:teams.filter(t=>t.flags.length).length};
 }
+/* Lobby Check (Sajid, 22 Dec): lobby SS submit karne ke baad ek check
+   page aayega jisme har slot ke player join naam dikhenge, taaki
+   confirmation mile ki lobby SS sahi hai. User naam/slot theek karke
+   Confirm dabayega, tabhi PT banega. Confirm ke baad lobby ki koi
+   warning final PT mein nahi aayegi — confirm matlab sab theek.
+   Lobby se sirf player naam + slot, elimination points kabhi nahi. */
+function buildLobbyCheckRows(slotTeams,boxes){
+  const bySlot={};(slotTeams||[]).forEach(t=>bySlot[t.slot]=t);
+  /* Ek slot ki kai photo mein box ho sakta hai (overlap pages) —
+     sabse zyada player wala box rakho, jaisa sync karta hai */
+  const bestBySlot={},extra=[];
+  for(const b of boxes||[]){
+    if(b.slot!==null&&b.slot!==undefined&&bySlot[b.slot]){
+      const prev=bestBySlot[b.slot];
+      if(!prev)bestBySlot[b.slot]=b;
+      else{
+        /* Ek slot par do alag box aa jayein (overlap page par wahi
+           team dobara ho to naam milte hain, wo chhod do; naam alag
+           hon to dusra box chupke se gayab mat karo — extra flagged
+           row mein dikhao, user slot theek karke sahi team se jodega) */
+        const sameTeam=b.players.some(p=>prev.players.some(q=>ignSimilarity(p.ign,q.ign)>=62));
+        if(b.players.length>prev.players.length){
+          if(!sameTeam)extra.push(prev);
+          bestBySlot[b.slot]=b;
+        }else if(!sameTeam)extra.push(b);
+      }
+    }else extra.push(b);
+  }
+  function rowNotes(players,box){
+    const notes=[];
+    if(!box)notes.push("Lobby mein nahi mili — no-show ho sakti hai");
+    else{
+      if(players.length<3)notes.push("Sirf "+players.length+" player mile — naam check karo, reh gaya ho to add kar do");
+      else if(players.length===3)notes.push("3 player mile — team 3 ki hai to theek hai");
+      if(box.slotCorrectedFrom!==undefined&&box.slotCorrectedFrom!==box.slot)
+        notes.push("Slot photo mein "+box.slotCorrectedFrom+" ki jagah par tha, player naam se "+box.slot+" lagaya hai — check karo");
+      else if(box.anchorInferred)notes.push("Pehla slot khali tha, slot player naam se guess hai — check karo");
+      else if(box.slotGuessed&&box.slot!==null)notes.push("Slot sequence se laga hai — check karo");
+    }
+    return notes;
+  }
+  const rows=(slotTeams||[]).slice().sort((a,b)=>a.slot-b.slot).map(t=>{
+    const b=bestBySlot[t.slot]||null;
+    const players=b?b.players.map(p=>p.ign):[];
+    const notes=rowNotes(players,b);
+    return{slot:t.slot,teamName:cleanTeamName(t.name,t.tag),players,notes,
+      flagged:!b||players.length<3,extra:false,page:b?b.page:undefined};
+  });
+  for(const b of extra){
+    const players=b.players.map(p=>p.ign);
+    const notes=["Ye box kisi slot se match nahi hua — slot number theek karke sahi team se jodo, ya player delete kar do"];
+    if(players.length<3)notes.push("Sirf "+players.length+" player mile — naam check karo");
+    rows.push({slot:(b.slot===undefined?null:b.slot),teamName:"",players,notes,
+      flagged:true,extra:true,page:b.page});
+  }
+  return rows;
+}
+/* Check table ki rows se wapas lobby box banao — user ke theek kiye
+   naam hi PT sync mein jayenge, lobby dobara OCR nahi hogi. Bina player
+   wali row (no-show) box nahi banegi. */
+function lobbyRowsToBoxes(rows){
+  return (rows||[])
+    .map(r=>({slot:r.slot,page:r.page,
+      players:(r.players||[]).map(n=>String(n).trim()).filter(Boolean)
+        .slice(0,4).map(ign=>({ign}))}))
+    .filter(b=>b.players.length);
+}
+function validateLobbyRows(rows){
+  const problems=[],seen={};
+  for(const r of rows||[]){
+    const players=(r.players||[]).map(n=>String(n).trim()).filter(Boolean);
+    if(!players.length)continue;
+    if(!r.slot||r.slot<1||r.slot>30)problems.push("ek box ka slot number galat/khali hai");
+    else if(seen[r.slot])problems.push("slot "+r.slot+" do jagah hai");
+    seen[r.slot]=1;
+  }
+  return[...new Set(problems)];
+}
 function calcPoints(teams,placement,finishPts){
   return teams.map(t=>{
     const pp=(t.rank&&placement[t.rank-1])||0;
@@ -1296,6 +1392,14 @@ let customBgImage=null;
    list + headline/sub-headline + theme yahan save rehta hai; PT flow
    seedha yahi istemal karega, sirf Result + Lobby photo mangega. */
 let savedVerified=null;
+/* Lobby Check (Sajid, 22 Dec): lobby SS submit karne ke baad har slot
+   ke player join naam check honge, user Confirm dabayega tabhi PT
+   banega. lobbyCheckRows = check table ki editable rows;
+   confirmedLobbyBoxes = Confirm ke time ka snapshot, PT isi par
+   banega, lobby dobara OCR nahi hogi. Photo badle ya table edit ho
+   to confirmation reset — dobara check karna padega. */
+let lobbyCheckRows=null;
+let confirmedLobbyBoxes=null;
 const $=id=>document.getElementById(id);
 const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 
@@ -1307,24 +1411,43 @@ const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
     for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f,firstSlot:""}:f);
     e.target.value="";renderFiles(sec);
     if(sec==="slot")resetSlotlistVerification(true);
+    if(sec==="lobby")resetLobbyCheck("Lobby photo add ho gayi hai — Lobby Check Karo dabakar har slot ke player naam phir se check + confirm karo.");
     updateGate();
   });
 });
+function resetLobbyCheck(message){
+  lobbyCheckRows=null;
+  confirmedLobbyBoxes=null;
+  $("lobbyCheckBox").style.display="none";
+  $("lobbyCheckBody").innerHTML="";
+  $("lobbyStatus").innerHTML="";
+  $("lobbyConfirmStatus").textContent=message||"";
+}
 function renderFiles(sec){
   const list=$(sec+"List");list.innerHTML="";
   uploads[sec].forEach((item,i)=>{
     const f=sec==="lobby"?item.file:item;
     const div=document.createElement("div");div.className="fileItem";
     let html="<span>"+(i+1)+". "+f.name+"</span>";
-    if(sec==="lobby")html+='<span>Pehla slot: <input type="number" min="1" max="30" value="'+item.firstSlot+'" style="width:52px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px" onchange="uploads.lobby['+i+'].firstSlot=this.value"></span>';
+    if(sec==="lobby")html+='<span>Pehla slot: <input type="number" min="1" max="30" value="'+item.firstSlot+'" style="width:52px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px"></span>';
     html+='<button class="removeBtn">Remove</button>';
     div.innerHTML=html;
-    div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);if(sec==="slot")resetSlotlistVerification(true);updateGate();};
+    if(sec==="lobby")div.querySelector("input").onchange=e=>{
+      item.firstSlot=e.target.value;
+      /* Pehla slot badla to purani lobby check/confirmation khatam */
+      resetLobbyCheck("Pehla slot badal gaya hai — Lobby Check Karo dabakar har slot ke player naam phir se check + confirm karo.");
+      updateGate();
+    };
+    div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);if(sec==="slot")resetSlotlistVerification(true);if(sec==="lobby")resetLobbyCheck("Lobby photo hat gayi hai — Lobby Check Karo dabakar har slot ke player naam phir se check + confirm karo.");updateGate();};
     list.appendChild(div);
   });
   $(sec+"Count").textContent="("+uploads[sec].length+" photo)";
 }
 function updateGate(){
+  /* Slotlist verified nahi rahi to lobby check/confirmation bhi
+     nahi rahegi — check table ke team naam verified list se aate hain */
+  if(!verifiedSlotTeams&&(confirmedLobbyBoxes||lobbyCheckRows))
+    resetLobbyCheck("Slotlist verify baaki hai — pehle slotlist Verified dabao, phir Lobby Check karke confirm karo.");
   updateSlotlistSteps();
   updateCarryBox();
   /* Verified slotlist ho to slot photo dobara nahi chahiye — PT ke liye
@@ -1332,12 +1455,16 @@ function updateGate(){
   const missing=(verifiedSlotTeams?["result","lobby"]:["slot","result","lobby"])
     .filter(s=>!uploads[s].length);
   $("slotGenerateBtn").disabled=!uploads.slot.length;
-  /* PT tab tak nahi banega jab tak slotlist Verified na ho */
-  $("generateBtn").disabled=missing.length>0||!verifiedSlotTeams;
+  $("lobbyCheckBtn").disabled=!uploads.lobby.length;
+  /* PT tab tak nahi banega jab tak slotlist Verified aur lobby
+     Confirm na ho — dono confirmation ke baad hi PT pakka hoga */
+  $("generateBtn").disabled=missing.length>0||!verifiedSlotTeams||!confirmedLobbyBoxes;
   if(verifiedSlotTeams){
     $("status").textContent=missing.length
       ?"✓ Verified slotlist ready hai ("+verifiedSlotTeams.length+" teams) — dobara slotlist nahi banani. Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai."
-      :"✓ Verified slotlist ready hai ("+verifiedSlotTeams.length+" teams) — dobara slotlist nahi banani. Result + Lobby bhi ready hain, Generate Result dabao.";
+      :!confirmedLobbyBoxes
+        ?"✓ Verified slotlist ready hai. Ab Lobby Check Karo dabao — har slot ke player join naam check karke Lobby Sahi Hai — Confirm dabao, tabhi PT banega."
+        :"✓ Verified slotlist + ✓ Lobby confirm — sab ready hai, Generate Result dabao.";
   }
   else if(!uploads.slot.length)
     $("status").textContent="Step 1: Pehle Slotlist photo daalo, slotlist generate karke Verified dabao.";
@@ -1391,6 +1518,9 @@ function updateCarryBox(){
 function resetSlotlistVerification(clearDraft){
   verifiedSlotTeams=null;
   savedVerified=null;
+  /* Slotlist badli to lobby check bhi purana ho gaya — team naam
+     nayi list se aayenge, dobara check + confirm karna padega */
+  resetLobbyCheck("");
   if(clearDraft){
     slotlistDraft=[];
     $("slotVerifyBox").style.display="none";
@@ -1592,6 +1722,7 @@ function renderPtPreview(){
 /* Dusra match ho to purani verified list saaf karke nayi slotlist banao */
 $("changeSlotlistBtn").onclick=()=>{
   verifiedSlotTeams=null;savedVerified=null;
+  resetLobbyCheck("");
   slotlistDraft=[];reviewTeams=[];lastPointsRows=[];
   uploads.slot=[];
   renderFiles("slot");
@@ -1682,14 +1813,177 @@ async function ocr(file,mode,label){
   return{words,w:p.w,h:p.h};
 }
 
+
+/* ===== Lobby Check (Sajid, 22 Dec) =====
+   Lobby SS submit karne ke baad Lobby Check Karo dabane par har slot
+   ke player join naam dikhenge. User naam/slot theek karke Lobby Sahi
+   Hai — Confirm dabayega, tabhi PT banega. Lobby se sirf player naam
+   + slot padha jata hai, elimination points bilkul nahi. */
+async function readLobbyPhotos(slotTeams){
+  let boxes=[];
+  const lobbyStatus=[];
+  for(let i=0;i<uploads.lobby.length;i++){
+    const firstSlot=parseInt(uploads.lobby[i].firstSlot)||null;
+    $("status").textContent="Lobby photo "+(i+1)+"/"+uploads.lobby.length+" padh raha hai...";
+    /* Do pass (halka threshold + purana threshold) + ulta pass hamesha,
+       kam mile to grid kaat-bada karke ek aur pass, phir bhi na mile
+       to raw. Sabse zyada box/player wala pass base banta hai. */
+    const passes=[];
+    const r=await ocr(uploads.lobby[i].file,"lobby","Lobby "+(i+1));
+    passes.push(parseLobby(r.words,r.w,r.h,firstSlot));
+    const r2=await ocr(uploads.lobby[i].file,"threshold","Lobby "+(i+1)+" (pass 2)");
+    passes.push(parseLobby(r2.words,r2.w,r2.h,firstSlot));
+    const rInv=await ocr(uploads.lobby[i].file,"lobbyInv","Lobby "+(i+1)+" (ulta pass)");
+    passes.push(parseLobby(rInv.words,rInv.w,rInv.h,firstSlot));
+    let lb=mergeLobbyPasses(passes,firstSlot);
+    const playerCount=()=>lb.reduce((n,b)=>n+b.players.length,0);
+    if(lb.length<6||lb.some(b=>b.players.length<3)){
+      const rCrop=await ocr(uploads.lobby[i].file,"lobbyCrop","Lobby "+(i+1)+" (grid bada karke)");
+      passes.push(parseLobby(rCrop.words,rCrop.w,rCrop.h,firstSlot));
+      lb=mergeLobbyPasses(passes,firstSlot);
+    }
+    if(!lb.length){
+      const rRaw=await ocr(uploads.lobby[i].file,"raw","Lobby "+(i+1)+" (raw)");
+      passes.push(parseLobby(rRaw.words,rRaw.w,rRaw.h,firstSlot));
+      lb=mergeLobbyPasses(passes,firstSlot);
+    }
+    if(lb.length)
+      lobbyStatus.push("Lobby photo "+(i+1)+": "+lb.length+" team mili ("+playerCount()+" player)"+
+        (firstSlot?"":" — pehla slot khali tha, player naam se slot guess hoga, galat lage to pehla slot likh kar dobara Lobby Check karo"));
+    else
+      lobbyStatus.push("⚠ Lobby photo "+(i+1)+" mein ek bhi team nahi mili — saaf original lobby screenshot daalo (WhatsApp compressed photo mein naam nahi padhte) aur us photo ka pehla slot number likho");
+    lb.forEach(b=>b.page=i);
+    boxes=boxes.concat(lb);
+  }
+  /* blank first-slot wali lobby pages ko player-prefix vote se anchor
+     karo, aur no-show slot ki wajah se hue shift ko theek karo —
+     ye sab check table banne se pehle, taaki user sahi slot dekhe */
+  const byPage={};
+  boxes.forEach(b=>{(byPage[b.page]=byPage[b.page]||[]).push(b);});
+  Object.values(byPage).forEach(pageBoxes=>inferLobbyAnchor(pageBoxes,slotTeams));
+  fixLobbySlots(boxes,slotTeams);
+  return{boxes,lobbyStatus};
+}
+function lobbyEditReset(){
+  /* Confirm ke baad table badli to confirmation khatam — dobara
+     check karke Lobby Sahi Hai — Confirm dabana padega */
+  if(confirmedLobbyBoxes){
+    confirmedLobbyBoxes=null;
+    $("lobbyConfirmStatus").textContent="Lobby table badal gayi hai — dobara check karke Lobby Sahi Hai — Confirm dabao. Tab tak PT nahi banega.";
+  }
+}
+function renderLobbyCheck(){
+  const body=$("lobbyCheckBody");body.innerHTML="";
+  (lobbyCheckRows||[]).forEach((row,ri)=>{
+    const tr=document.createElement("tr");
+    if(row.flagged)tr.className="flagged";
+    const team=(verifiedSlotTeams||[]).find(t=>t.slot===row.slot);
+    const teamName=team?cleanTeamName(team.name,team.tag):(row.teamName||"—");
+    let playersHtml=row.players.map((name,pi)=>
+      '<span><input class="player" value="'+esc(name)+'" data-p="'+pi+'">'+
+      '<button class="playerDel" data-del="'+pi+'" title="Player hatao">✕</button></span>').join("");
+    if(!row.players.length)playersHtml='<span class="flag">Koi player nahi mila</span> ';
+    if(row.players.length<4)playersHtml+='<button class="playerAdd">+ Player</button>';
+    tr.innerHTML=
+      '<td><input type="number" min="1" max="30" value="'+(row.slot===null?"":row.slot)+'" data-f="slot"></td>'+
+      '<td>'+esc(teamName)+'</td>'+
+      '<td class="playerCell">'+playersHtml+'</td>'+
+      '<td class="flag">'+row.notes.map(esc).join("<br>")+'</td>';
+    tr.querySelector('[data-f="slot"]').onchange=e=>{
+      row.slot=e.target.value===""?null:+e.target.value;
+      lobbyEditReset();
+      renderLobbyCheck();
+      updateGate();
+    };
+    tr.querySelectorAll("input.player").forEach(inp=>inp.onchange=()=>{
+      row.players[+inp.dataset.p]=inp.value.trim();
+      lobbyEditReset();
+      updateGate();
+    });
+    tr.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+      row.players.splice(+b.dataset.del,1);
+      lobbyEditReset();
+      renderLobbyCheck();
+      updateGate();
+    });
+    const addBtn=tr.querySelector(".playerAdd");
+    if(addBtn)addBtn.onclick=()=>{
+      row.players.push("");
+      lobbyEditReset();
+      renderLobbyCheck();
+      updateGate();
+      const inputs=$("lobbyCheckBody").querySelectorAll("tr")[ri].querySelectorAll("input.player");
+      if(inputs.length)inputs[inputs.length-1].focus();
+    };
+    body.appendChild(tr);
+  });
+}
+$("lobbyCheckBtn").onclick=async()=>{
+  if(!verifiedSlotTeams){
+    $("status").textContent="Pehle slotlist generate karke Verified dabao — lobby check mein team naam verified slotlist se aayenge.";
+    $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
+    return;
+  }
+  if(!uploads.lobby.length)return;
+  const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
+  if(blankLobby&&!confirm("⚠ "+blankLobby+" lobby photo ka pehla slot khali hai.\n\nTool player naam se guess karega, par galat guess se rank galat team ko ja sakta hai. Pakka karne ke liye har lobby photo ke saamne uska pehla slot number likh do.\n\nPhir bhi Lobby Check karun?"))return;
+  const btn=$("lobbyCheckBtn");btn.disabled=true;
+  confirmedLobbyBoxes=null;
+  try{
+    const slotTeams=verifiedSlotTeams.map(t=>({...t}));
+    const read=await readLobbyPhotos(slotTeams);
+    $("lobbyStatus").innerHTML=read.lobbyStatus.map(t=>
+      '<p class="flag" style="font-size:15px;color:'+(t.startsWith("⚠")?"#ffb347":"#7dd87d")+'">'+esc(t)+"</p>").join("");
+    lobbyCheckRows=buildLobbyCheckRows(slotTeams,read.boxes);
+    renderLobbyCheck();
+    $("lobbyCheckBox").style.display="block";
+    const found=lobbyCheckRows.filter(r=>r.players.length).length;
+    $("lobbyConfirmStatus").textContent=found+" slot ke player naam mile. Har slot ke naam check karo — galat naam/slot yahi theek kar do. Sab sahi lage to Lobby Sahi Hai — Confirm dabao, tabhi PT banega.";
+    $("status").textContent="Lobby check ready hai — har slot ke player join naam check karke Lobby Sahi Hai — Confirm dabao.";
+    $("lobbyCheckBox").scrollIntoView({behavior:"smooth"});
+  }catch(e){
+    $("status").textContent="Lobby photo padhne mein problem aayi. Internet check karke phir Lobby Check Karo dabao.";
+  }
+  btn.disabled=false;updateGate();
+};
+$("lobbyConfirmBtn").onclick=()=>{
+  if(!lobbyCheckRows){
+    $("lobbyConfirmStatus").textContent="Pehle Lobby Check Karo dabao — har slot ke player naam dekh kar hi confirm hoga.";
+    return;
+  }
+  const problems=validateLobbyRows(lobbyCheckRows);
+  if(problems.length){
+    confirmedLobbyBoxes=null;
+    $("lobbyConfirmStatus").textContent="✕ Confirm nahi hua: "+problems.join("; ")+". Table theek karke phir Lobby Sahi Hai — Confirm dabao.";
+    updateGate();return;
+  }
+  /* Confirm matlab sab theek — PT isi snapshot par banega, lobby
+     dobara OCR nahi hogi aur final PT mein lobby ki warning nahi
+     aayegi. User ke theek kiye naam hi sync mein jayenge. */
+  confirmedLobbyBoxes=lobbyRowsToBoxes(lobbyCheckRows);
+  const playerTotal=confirmedLobbyBoxes.reduce((n,b)=>n+b.players.length,0);
+  $("lobbyConfirmStatus").textContent="✓ Lobby confirm — "+confirmedLobbyBoxes.length+" slot, "+playerTotal+" player pakke. Ab result photo daal kar Generate Result dabao, PT isi lobby par banega.";
+  updateGate();
+};
+$("lobbyNotConfirmBtn").onclick=()=>{
+  confirmedLobbyBoxes=null;
+  $("lobbyConfirmStatus").textContent="✕ Lobby Galat Hai — table mein galat naam/slot theek karo, player add/delete bhi kar sakte ho, ya lobby photo badal kar dobara Lobby Check Karo dabao. Theek ho jaye to Lobby Sahi Hai — Confirm dabao. Tab tak PT nahi banega.";
+  updateGate();
+  const first=$("lobbyCheckBody").querySelector("input");
+  if(first)first.focus();
+};
+
 $("generateBtn").onclick=async()=>{
   if(!verifiedSlotTeams){
     $("status").textContent="Pehle slotlist generate karke Verified dabao — bina verify kiye PT nahi banega.";
     $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
     return;
   }
-  const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
-  if(blankLobby&&!confirm("⚠ "+blankLobby+" lobby photo ka pehla slot khali hai.\n\nTool player naam se guess karega, par galat guess se rank galat team ko ja sakta hai. Pakka karne ke liye har lobby photo ke saamne uska pehla slot number likh do.\n\nPhir bhi Generate karun?"))return;
+  if(!confirmedLobbyBoxes){
+    $("status").textContent="Pehle Lobby Check Karo dabao — har slot ke player join naam check karke Lobby Sahi Hai — Confirm dabao, tabhi PT banega.";
+    $("lobbySection").scrollIntoView({behavior:"smooth"});
+    return;
+  }
   if(uploads.result.length<3&&!confirm("⚠ Sirf "+uploads.result.length+" result photo hai.\n\nHar result photo mein sirf 3 rank aate hain (rank 1-2 repeat). 18 teams ke liye lagbhag 6 photo chahiye, warna beech ke ranks table mein ? rahenge.\n\nPhir bhi Generate karun?"))return;
   const btn=$("generateBtn");btn.disabled=true;
   try{
@@ -1697,43 +1991,10 @@ $("generateBtn").onclick=async()=>{
        nahi hogi, warna user ki theek ki hui list badal jayegi. */
     const slotTeams=verifiedSlotTeams.map(t=>({...t}));
 
-    let boxes=[];
-    const lobbyStatus=[];
-    for(let i=0;i<uploads.lobby.length;i++){
-      const firstSlot=parseInt(uploads.lobby[i].firstSlot)||null;
-      $("status").textContent="Lobby photo "+(i+1)+"/"+uploads.lobby.length+" padh raha hai...";
-      /* Lobby se sirf player naam + slot padhna hai, elimination points
-         bilkul nahi. Do pass (threshold + ulta) hamesha, kam mile to
-         grid kaat-bada karke teesra pass, phir bhi na mile to raw. */
-      const passes=[];
-      const r=await ocr(uploads.lobby[i].file,"lobby","Lobby "+(i+1));
-      passes.push(parseLobby(r.words,r.w,r.h,firstSlot));
-      const r2=await ocr(uploads.lobby[i].file,"threshold","Lobby "+(i+1)+" (pass 2)");
-      passes.push(parseLobby(r2.words,r2.w,r2.h,firstSlot));
-      const rInv=await ocr(uploads.lobby[i].file,"lobbyInv","Lobby "+(i+1)+" (ulta pass)");
-      passes.push(parseLobby(rInv.words,rInv.w,rInv.h,firstSlot));
-      let lb=mergeLobbyPasses(passes,firstSlot);
-      const playerCount=()=>lb.reduce((n,b)=>n+b.players.length,0);
-      if(lb.length<6||lb.some(b=>b.players.length<3)){
-        const rCrop=await ocr(uploads.lobby[i].file,"lobbyCrop","Lobby "+(i+1)+" (grid bada karke)");
-        passes.push(parseLobby(rCrop.words,rCrop.w,rCrop.h,firstSlot));
-        lb=mergeLobbyPasses(passes,firstSlot);
-      }
-      if(!lb.length){
-        const rRaw=await ocr(uploads.lobby[i].file,"raw","Lobby "+(i+1)+" (raw)");
-        passes.push(parseLobby(rRaw.words,rRaw.w,rRaw.h,firstSlot));
-        lb=mergeLobbyPasses(passes,firstSlot);
-      }
-      if(lb.length)
-        lobbyStatus.push("Lobby photo "+(i+1)+": "+lb.length+" team mili ("+playerCount()+" player)"+
-          (firstSlot?"":" — pehla slot khali tha, player naam se slot guess hoga, galat lage to pehla slot likh kar dobara Generate karo"));
-      else
-        lobbyStatus.push("⚠ Lobby photo "+(i+1)+" mein ek bhi team nahi mili — saaf original lobby screenshot daalo (WhatsApp compressed photo mein naam nahi padhte) aur us photo ka pehla slot number likho");
-      lb.forEach(b=>b.page=i);
-      boxes=boxes.concat(lb);
-    }
-    $("lobbyStatus").innerHTML=lobbyStatus.map(t=>
-      '<p class="flag" style="font-size:15px;color:'+(t.startsWith("⚠")?"#ffb347":"#7dd87d")+'">'+esc(t)+"</p>").join("");
+    /* PT confirmed lobby par hi banega — lobby dobara OCR nahi hogi,
+       user ke check/theek kiye player naam hi sync mein jayenge. */
+    const boxes=confirmedLobbyBoxes.map(b=>({slot:b.slot,page:b.page,
+      players:b.players.map(p=>({ign:p.ign}))}));
     let resultTeams=[];
     for(let i=0;i<uploads.result.length;i++){
       $("status").textContent="Result photo "+(i+1)+"/"+uploads.result.length+" padh raha hai...";
@@ -1747,22 +2008,15 @@ $("generateBtn").onclick=async()=>{
       resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r2.words},{words:r3.words,names:true},{words:r4words}]));
     }
     resultTeams=dedupeResultTeams(resultTeams);
-    /* blank first-slot wali lobby pages ko player-prefix vote se anchor karo */
-    const byPage={};
-    boxes.forEach(b=>{(byPage[b.page]=byPage[b.page]||[]).push(b);});
-    Object.values(byPage).forEach(pageBoxes=>inferLobbyAnchor(pageBoxes,slotTeams));
-    fixLobbySlots(boxes,slotTeams);
     const synced=syncTeams(slotTeams,boxes,resultTeams);
     const comp=completenessReport(synced.teams,resultTeams,synced.unmatched);
     let warn="";
     if(comp.missingRanks.length)warn+="⚠ Result photo kam hain: rank "+comp.missingRanks.join(", ")+" ki photo nahi mili. Right panel scroll karke wo pages bhi daalo.<br>";
     if(comp.noRankTeams.length)warn+="⚠ "+comp.noRankTeams.length+" teams ka rank nahi mila: "+comp.noRankTeams.join(", ")+".<br>";
     if(comp.unmatchedResult.length)warn+="⚠ Rank "+comp.unmatchedResult.join(", ")+" wali team kisi slot se match nahi hui — neeche se haath se assign kar do.<br>";
-    const lobbyWarn=lobbyStatus.filter(t=>t.startsWith("⚠")).map(t=>esc(t)+"<br>").join("");
-    warn=lobbyWarn+warn;
     $("completeness").innerHTML=warn?'<div style="background:#4a2c00;border:2px solid #ffb347;border-radius:10px;padding:12px;margin:10px 0"><p class="flag" style="font-size:16px;line-height:1.6">'+warn+"</p></div>":'<p class="flag" style="color:#7dd87d;font-size:15px">✓ Saare ranks mil gaye.</p>';
     reviewTeams=synced.teams;
-    renderReview(synced.unmatched);
+    renderReview(synced.unmatched.filter(u=>u.type!=="lobby"));
     $("status").textContent=reviewTeams.length+" teams mili. Neeche check karke theek karo, phir Points Table Banao dabao.";
     $("reviewBox").style.display="block";
     $("reviewBox").scrollIntoView({behavior:"smooth"});
@@ -1879,7 +2133,7 @@ $("slotVerifiedBtn").onclick=()=>{
   saveVerifiedState();
   $("slotVerifyStatus").textContent=currentMode==="slotlist"
     ?"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. Ab neeche headline/sub-headline bharo, theme chuno aur slotlist download karo."
-    :"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega, dobara slotlist nahi banani. Ab result + lobby photo daal kar Generate Result dabao.";
+    :"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega, dobara slotlist nahi banani. Ab lobby photo daal kar Lobby Check + Confirm karo, phir result photo se Generate Result dabao.";
   updateGate();
   if(currentMode==="slotlist")$("headingBox").scrollIntoView({behavior:"smooth"});
 };
