@@ -33,24 +33,43 @@
   .preset{text-align:center;line-height:2.2}
   pre{text-align:left;white-space:pre-wrap;color:#aaa;font-size:12px;max-height:300px;overflow:auto}
   a{color:#ffd400} .center{text-align:center}
+  .headingFields{margin:14px 0;text-align:center}
+  .headingFields label{display:block;color:#999;font-size:13px;margin:10px 0 4px}
+  .headingFields input{width:92%;max-width:560px;background:#222;color:#fff;border:1px solid #444;border-radius:8px;padding:10px;text-align:center}
+  .headingFields input#orgNameInput{font-size:14px;letter-spacing:2px}
+  .headingFields input#eventHeadingInput{font-size:19px;font-weight:bold}
+  .ptHeading{text-align:center;margin:6px 0 2px}
+  .ptHeading .orgName{color:#bbb;font-size:14px;letter-spacing:3px;text-transform:uppercase}
+  .ptHeading .eventHeading{color:#ffd400;font-size:26px;font-weight:bold;margin-top:2px}
+  .errorSignature{text-align:right;color:#888;font-size:13px;font-weight:bold;letter-spacing:2px;margin-top:10px}
   @media(max-width:640px){td input.team{width:96px} table{font-size:12px}}
 </style>
 </head>
 <body>
 <h1>BLACK RAVEN ESPORTS</h1>
 <h2>AI Points Calculator — BGMI Scrims</h2>
-<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist Verify v2</p>
+<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist Verify v3</p>
 <p class="note"><b>Step 1:</b> Slotlist photo daal kar pehle slotlist generate karo, table check/theek karke <b>Verified</b> dabao. <b>Step 2:</b> Phir result + lobby photo se PT banega — PT usi verified slotlist par banega jo tumne dekhi hai.<br>
 Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
 <div class="box"><h2>1. Slotlist <span class="count" id="slotCount">(0 photo)</span></h2>
-<p>Slotlist poster/screenshot upload karo, phir <b>Slotlist Generate Karo</b> dabao. Tool pehle sirf slotlist ki table dikhayega — slot, tag aur team naam check karke galat ho to wahi theek kar do, phir neeche <b>Verified</b> dabao. Bina Verified dabaye PT nahi banega, kyunki slotlist galat hogi to PT bhi galat aayega.</p>
+<p>Slotlist poster/screenshot upload karo, phir <b>Slotlist Generate Karo</b> dabao. Tool pehle sirf slotlist ki table dikhayega — slot aur team naam check karke galat ho to wahi theek kar do, phir neeche <b>Verified</b> dabao. Team tag add karne ki zaroorat nahi hai. Bina Verified dabaye PT nahi banega, kyunki slotlist galat hogi to PT bhi galat aayega.</p>
 <input type="file" id="slotInput" accept="image/*" multiple>
 <div id="slotList"></div>
 <div class="center"><button id="slotGenerateBtn" disabled>Slotlist Generate Karo</button>
 <p id="slotStatus" class="note"></p></div>
 <div id="slotVerifyBox" style="display:none">
-<table><thead><tr><th>Slot</th><th>Tag</th><th>Team</th><th>Note</th><th></th></tr></thead>
+<div class="headingFields">
+<label for="orgNameInput">Org ka naam (chhota sub-heading, optional)</label>
+<input type="text" id="orgNameInput" placeholder="BLACK RAVEN ESPORTS">
+<label for="eventHeadingInput">Event ka heading (bada heading, optional)</label>
+<input type="text" id="eventHeadingInput" placeholder="T2A Group 1 — Slot List">
+</div>
+<div class="ptHeading" id="slotHeadingPreview" style="display:none">
+<div class="orgName" id="slotOrgPreview"></div>
+<div class="eventHeading" id="slotEventPreview"></div>
+</div>
+<table><thead><tr><th>Slot</th><th>Team</th><th>Note</th><th></th></tr></thead>
 <tbody id="slotVerifyBody"></tbody></table>
 <div class="center">
 <button class="smallBtn" id="slotAddTeamBtn">+ Team Add Karo</button>
@@ -87,7 +106,7 @@ Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf ori
 <h2>Check Karo, Phir Points Banao</h2>
 <p class="note">Peeli row = kuch match nahi hua / guess hai. Rank, finishes, naam — sab yahin theek kar sakte ho.</p>
 <div id="completeness"></div><div id="unmatched"></div>
-<table><thead><tr><th>Slot</th><th>Tag</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
+<table><thead><tr><th>Slot</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
 <tbody id="reviewBody"></tbody></table>
 <div class="center">
 <button class="smallBtn" id="addTeamBtn">+ Team Add Karo</button>
@@ -98,9 +117,14 @@ Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf ori
 
 <div class="box" id="resultBox" style="display:none">
 <h2>Points Table</h2>
+<div class="ptHeading" id="ptHeading" style="display:none">
+<div class="orgName" id="ptOrgName"></div>
+<div class="eventHeading" id="ptEventHeading"></div>
+</div>
 <table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
 <tbody id="tableBody"></tbody></table>
-<div class="center"><button id="copyBtn">Copy Table</button><p id="copyStatus"></p></div>
+<div class="errorSignature">ERROR</div>
+<div class="center"><button id="downloadBtn">Download PT</button><button id="copyBtn">Copy Table</button><p id="copyStatus"></p></div>
 </div>
 
 <p class="note">Built by Sajid Shujaullah, Founder of BLACK RAVEN ESPORTS | <a href="index.html">Simple Calculator</a></p>
@@ -817,6 +841,87 @@ function calcPoints(teams,placement,finishPts){
     return{...t,placementPts:pp,finishPts:fp,total:pp+fp};
   }).sort((a,b)=>b.total-a.total||b.finishes-a.finishes||(a.rank||99)-(b.rank||99));
 }
+/* Team naam saaf rakho: bracket wala tag aur @username user ko nahi dikhega.
+   Tag andar matching ke liye alag se rakha hai, user ko add nahi karna. */
+function cleanTeamName(name){
+  return String(name==null?"":name)
+    .replace(/\[[A-Za-z0-9]{1,5}\]/g,"")
+    .replace(/@\S+/g,"")
+    .replace(/\s+/g," ").trim();
+}
+function ptFileName(eventHeading){
+  const slug=String(eventHeading||"").toLowerCase()
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
+  return (slug||"points-table")+".png";
+}
+/* Download PT image canvas par khud render hoti hai — koi bahari library
+   nahi, load fail ho to button nahi tootega. Peeli flag row image mein bhi
+   flag ke saath aati hai, aur sabse neeche right corner mein ERROR. */
+function drawPointsTable(ctx,rows,orgName,eventHeading){
+  const W=1080,pad=44;
+  const org=String(orgName||"").trim(),event=String(eventHeading||"").trim();
+  const headH=(org?34:0)+(event?56:0)+((org||event)?26:10);
+  const rowH=46,headerH=50,footerH=54;
+  const H=pad+headH+headerH+rows.length*rowH+footerH;
+  ctx.fillStyle="#000000";ctx.fillRect(0,0,W,H);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  let y=pad;
+  if(org){
+    ctx.fillStyle="#bbbbbb";ctx.font="bold 24px Arial, sans-serif";
+    ctx.fillText(org.toUpperCase().split("").join("\u200a"),W/2,y+15);y+=34;
+  }
+  if(event){
+    let size=42;
+    ctx.fillStyle="#ffd400";
+    do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
+    while(ctx.measureText(event).width>W-pad*2&&size>=20);
+    ctx.fillText(event,W/2,y+26);y+=56;
+  }
+  y+=(org||event)?26:10;
+  const cols=[
+    {label:"#",x:pad,w:56,align:"center"},
+    {label:"Team",x:pad+56,w:372,align:"left"},
+    {label:"Rank",x:pad+428,w:96,align:"center"},
+    {label:"Finishes",x:pad+524,w:120,align:"center"},
+    {label:"Placement Pts",x:pad+644,w:150,align:"center"},
+    {label:"Finish Pts",x:pad+794,w:110,align:"center"},
+    {label:"Total",x:pad+904,w:88,align:"center"}
+  ];
+  ctx.fillStyle="#ffd400";ctx.fillRect(pad,y,W-pad*2,headerH);
+  ctx.fillStyle="#000000";ctx.font="bold 21px Arial, sans-serif";
+  for(const c of cols){
+    ctx.textAlign=c.align==="left"?"left":"center";
+    ctx.fillText(c.label,c.align==="left"?c.x+12:c.x+c.w/2,y+headerH/2);
+  }
+  y+=headerH;
+  rows.forEach((t,i)=>{
+    const flagged=t.rank===null||(t.flags&&t.flags.length);
+    if(flagged){ctx.fillStyle="#3a2400";ctx.fillRect(pad,y,W-pad*2,rowH);}
+    ctx.strokeStyle="#333333";ctx.beginPath();
+    ctx.moveTo(pad,y+rowH);ctx.lineTo(W-pad,y+rowH);ctx.stroke();
+    ctx.fillStyle="#ffffff";ctx.font="23px Arial, sans-serif";
+    const cy=y+rowH/2;
+    let name=cleanTeamName(t.name||"");
+    while(name.length>3&&ctx.measureText(name).width>cols[1].w-70)name=name.slice(0,-1);
+    if(name!==cleanTeamName(t.name||""))name=name.trim()+"…";
+    const vals=[String(i+1),name+(flagged?"  ⚠":""),t.rank==null?"?":"#"+t.rank,
+      String(t.finishes==null?0:t.finishes),String(t.placementPts||0),
+      String(t.finishPts||0),String(t.total||0)];
+    vals.forEach((v,ci)=>{
+      const c=cols[ci];
+      ctx.textAlign=c.align==="left"?"left":"center";
+      ctx.font=(ci===6?"bold ":"")+"23px Arial, sans-serif";
+      if(ci===1&&flagged)ctx.fillStyle="#ffb347";else ctx.fillStyle="#ffffff";
+      ctx.fillText(v,c.align==="left"?c.x+12:c.x+c.w/2,cy);
+    });
+    y+=rowH;
+  });
+  /* ERROR signature — sabse neeche right corner, table se alag */
+  ctx.textAlign="right";ctx.fillStyle="#888888";
+  ctx.font="bold 22px Arial, sans-serif";
+  ctx.fillText("E R R O R",W-pad,y+30);
+  return{width:W,height:H};
+}
 /* ===== End pure parsers ===== */
 
 const uploads={slot:[],result:[],lobby:[]}; /* lobby items {file,firstSlot} */
@@ -827,6 +932,7 @@ let reviewTeams=[];
    edit ho to verified reset — dobara Verified dabana padega. */
 let slotlistDraft=[];
 let verifiedSlotTeams=null;
+let lastPointsRows=[];
 const $=id=>document.getElementById(id);
 const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 
@@ -883,6 +989,26 @@ function resetSlotlistVerification(clearDraft){
   }
 }
 updateGate();
+
+/* Heading: upar chhota org naam, neeche bada event heading. Dono optional —
+   khali chhode to heading dikhegi hi nahi. Slotlist preview aur final PT
+   dono par wahi heading aati hai, download image mein bhi. */
+function headingValues(){
+  return{org:$("orgNameInput").value.trim(),event:$("eventHeadingInput").value.trim()};
+}
+function renderHeadings(){
+  const h=headingValues();
+  const show=!!(h.org||h.event);
+  $("slotHeadingPreview").style.display=show?"block":"none";
+  $("slotOrgPreview").textContent=h.org;
+  $("slotEventPreview").textContent=h.event;
+  $("ptHeading").style.display=show?"block":"none";
+  $("ptOrgName").textContent=h.org;
+  $("ptEventHeading").textContent=h.event;
+}
+$("orgNameInput").addEventListener("input",renderHeadings);
+$("eventHeadingInput").addEventListener("input",renderHeadings);
+renderHeadings();
 
 function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
 async function prep(file,mode){
@@ -1026,7 +1152,7 @@ $("slotGenerateBtn").onclick=async()=>{
     }
     renderSlotlistDraft();
     $("slotVerifyBox").style.display="block";
-    $("slotStatus").textContent=slotlistDraft.length+" teams mili. Table check karo — galat slot/tag/naam yahi theek kar do, team add/delete bhi kar sakte ho.";
+    $("slotStatus").textContent=slotlistDraft.length+" teams mili. Table check karo — galat slot/naam yahi theek kar do, team add/delete bhi kar sakte ho.";
     $("slotVerifyStatus").textContent="Table sahi hai to Verified dabao, galat hai to Not Verified dabakar pehle theek karo.";
     $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
   }catch(e){
@@ -1044,15 +1170,12 @@ function renderSlotlistDraft(){
     if(notes.length)tr.className="flagged";
     tr.innerHTML=
       '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
-      '<td><input class="tag" value="'+esc(t.tag)+'" data-f="tag"></td>'+
-      '<td><input class="team" value="'+esc(t.name)+'" data-f="name"></td>'+
+      '<td><input class="team" value="'+esc(cleanTeamName(t.name))+'" data-f="name"></td>'+
       '<td class="flag">'+notes.map(esc).join("<br>")+'</td>'+
       '<td><button class="removeBtn">✕</button></td>';
     tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
-      t[f]=(f==="tag"||f==="name")?inp.value.trim():(inp.value===""?null:+inp.value);
-      if(f==="tag")t.tag=t.tag.toUpperCase();
-      if(f==="name")t.name=t.name.replace(/@\S+/g,"").replace(/\s+/g," ").trim();
+      t[f]=(f==="name")?cleanTeamName(inp.value):(inp.value===""?null:+inp.value);
       /* Table badli to purani verification khatam — dobara Verified dabao */
       if(verifiedSlotTeams){
         verifiedSlotTeams=null;
@@ -1074,7 +1197,7 @@ $("slotAddTeamBtn").onclick=()=>{
   slotlistDraft.push({slot:slotlistDraft.length?Math.max(...slotlistDraft.map(t=>t.slot||0))+1:1,tag:"",name:"",truncated:false,inferred:false});
   if(verifiedSlotTeams)verifiedSlotTeams=null;
   renderSlotlistDraft();
-  $("slotVerifyStatus").textContent="Nayi team add ho gayi — slot, tag aur naam likh kar Verified dabao.";
+  $("slotVerifyStatus").textContent="Nayi team add ho gayi — slot aur team naam likh kar Verified dabao (tag ki zaroorat nahi).";
   updateGate();
 };
 $("slotVerifiedBtn").onclick=()=>{
@@ -1091,13 +1214,15 @@ $("slotVerifiedBtn").onclick=()=>{
     $("slotVerifyStatus").textContent="✕ Verified nahi hua: "+[...new Set(problems)].join("; ")+". Table theek karke phir Verified dabao.";
     updateGate();return;
   }
-  verifiedSlotTeams=slotlistDraft.map(t=>({...t})).sort((a,b)=>a.slot-b.slot);
+  /* tag andar matching ke liye rakha hai, user ko dikhta/add nahi karna;
+     tag khali ho tab bhi Verified hoga */
+  verifiedSlotTeams=slotlistDraft.map(t=>({...t,name:cleanTeamName(t.name),tag:t.tag||""})).sort((a,b)=>a.slot-b.slot);
   $("slotVerifyStatus").textContent="✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega. Ab result + lobby photo daal kar Generate Result dabao.";
   updateGate();
 };
 $("slotNotVerifiedBtn").onclick=()=>{
   verifiedSlotTeams=null;
-  $("slotVerifyStatus").textContent="✕ Not Verified — table mein galat slot/tag/naam theek karo, team add/delete bhi kar sakte ho. Theek ho jaye to Verified dabao. Tab tak PT nahi banega.";
+  $("slotVerifyStatus").textContent="✕ Not Verified — table mein galat slot/naam theek karo, team add/delete bhi kar sakte ho. Theek ho jaye to Verified dabao. Tab tak PT nahi banega.";
   updateGate();
   const first=$("slotVerifyBody").querySelector("input");
   if(first)first.focus();
@@ -1111,7 +1236,7 @@ function renderReview(unmatched){
       ?'<p class="flag">⚠ Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", "+u.box.eliminations+" eliminations, players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+")</p>"
       :'<p class="flag">⚠ Result rank '+(u.team.rank==null?"?":"#"+u.team.rank)+" team match nahi hui — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+
        '<br>Ye kis team ki hai? <select id="assignSel'+ui+'" style="background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px">'+
-       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(t.name)+"</option>").join("")+
+       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(cleanTeamName(t.name))+"</option>").join("")+
        '</select> <button class="smallBtn" onclick="assignUnmatched('+ui+')">Is team ko ye rank do</button></p>').join(""):"";
   const body=$("reviewBody");body.innerHTML="";
   reviewTeams.forEach((t,i)=>{
@@ -1119,15 +1244,14 @@ function renderReview(unmatched){
     if(t.flags.length)tr.className="flagged";
     tr.innerHTML=
       '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
-      '<td><input class="tag" value="'+esc(t.tag)+'" data-f="tag"></td>'+
-      '<td><input class="team" value="'+esc(t.name)+'" data-f="name"></td>'+
+      '<td><input class="team" value="'+esc(cleanTeamName(t.name))+'" data-f="name"></td>'+
       '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="?" data-f="rank"></td>'+
       '<td><input type="number" value="'+t.finishes+'" data-f="finishes"></td>'+
       '<td class="flag">'+t.flags.map(esc).join("<br>")+(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)+" ("+(p.eliminations==null?"?":p.eliminations)+")").join(", "):"")+'</td>'+
       '<td><button class="removeBtn">✕</button></td>';
     tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
-      t[f]=(f==="tag"||f==="name")?inp.value:(inp.value===""?null:+inp.value);
+      t[f]=(f==="name")?cleanTeamName(inp.value):(inp.value===""?null:+inp.value);
       if(f==="rank")t.flags=t.flags.filter(x=>!/Rank nahi|rank numeral|Rank sequence|Kamzor match/.test(x));
       if(f==="finishes")t.flags=t.flags.filter(x=>!/Finishes|finishes|eliminations/.test(x));
     });
@@ -1154,20 +1278,58 @@ $("pointsBtn").onclick=()=>{
   if(noRank.length&&!confirm("⚠ "+noRank.length+" teams ka rank abhi bhi ? hai: "+noRank.map(t=>t.name).join(", ")+"\n\nInke placement points 0 rahenge aur table mein ⚠ lagega. Pehle result photo aur daal do ya rank haath se likh do.\n\nPhir bhi Points Table banaun?"))return;
   const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
   const rows=calcPoints(reviewTeams,placement,+$("finishPts").value||0);
+  lastPointsRows=rows;
+  renderHeadings();
   $("tableBody").innerHTML=rows.map((t,i)=>{
     const check=t.rank===null?"⚠ rank ?":(t.flags&&t.flags.length?"⚠ check":"");
-    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(t.name||t.tag)+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
+    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
   }).join("");
   $("resultBox").style.display="block";
   $("resultBox").scrollIntoView({behavior:"smooth"});
   $("copyBtn").onclick=()=>{
     const flaggedRows=rows.filter(t=>t.rank===null||(t.flags&&t.flags.length));
-    const text="BLACK RAVEN ESPORTS — Points Table\n"+rows.map((t,i)=>
-      (i+1)+". "+(t.name||t.tag)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" ⚠ rank check karo":(t.flags&&t.flags.length?" ⚠ check karo":""))).join("\n")
-      +(flaggedRows.length?"\n⚠ "+flaggedRows.length+" row check karni hain: "+flaggedRows.map(t=>t.name||t.tag).join(", "):"");
+    const h=headingValues();
+    const head=(h.org?h.org+"\n":"")+(h.event?h.event+"\n":"")+((h.org||h.event)?"":"BLACK RAVEN ESPORTS — Points Table\n");
+    const text=head+rows.map((t,i)=>
+      (i+1)+". "+cleanTeamName(t.name)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" ⚠ rank check karo":(t.flags&&t.flags.length?" ⚠ check karo":""))).join("\n")
+      +(flaggedRows.length?"\n⚠ "+flaggedRows.length+" row check karni hain: "+flaggedRows.map(t=>cleanTeamName(t.name)).join(", "):"")
+      +"\nERROR";
     navigator.clipboard.writeText(text);
     $("copyStatus").textContent="Table copy ho gaya. Kahin bhi paste kar do.";
   };
+};
+$("downloadBtn").onclick=()=>{
+  if(!lastPointsRows.length){
+    $("copyStatus").textContent="Pehle Points Table Banao dabao, phir Download PT hoga.";
+    return;
+  }
+  const h=headingValues();
+  const canvas=document.createElement("canvas");
+  /* pehle size naapo, phir canvas usi size ka banao aur dobara render karo */
+  const probe=canvas.getContext("2d");
+  const size=drawPointsTable(probe,lastPointsRows,h.org,h.event);
+  canvas.width=size.width;canvas.height=size.height;
+  drawPointsTable(canvas.getContext("2d"),lastPointsRows,h.org,h.event);
+  const fileName=ptFileName(h.event);
+  const done=()=>{
+    const flagged=lastPointsRows.filter(t=>t.rank===null||(t.flags&&t.flags.length)).length;
+    $("copyStatus").textContent="PT image download ho gayi ("+fileName+")"+(flagged?" — ⚠ "+flagged+" row flag ke saath hain, share karne se pehle check kar lo.":".");
+  };
+  if(canvas.toBlob){
+    canvas.toBlob(blob=>{
+      if(!blob){$("copyStatus").textContent="Download nahi ho paya — browser mein phir try karo.";return;}
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);a.download=fileName;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      done();
+    },"image/png");
+  }else{
+    const a=document.createElement("a");
+    a.href=canvas.toDataURL("image/png");a.download=fileName;
+    document.body.appendChild(a);a.click();a.remove();
+    done();
+  }
 };
 </script>
 </body>
