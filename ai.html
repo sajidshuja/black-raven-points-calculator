@@ -4,7 +4,47 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BLACK RAVEN ESPORTS — AI Points Calculator</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script type="module">
+/* PaddleOCR (PP-OCRv6 tiny) browser ke andar chalta hai — photo kahin
+   upload nahi hoti. Model pehli baar ~6.3 MB download hota hai aur
+   Cache Storage mein reh jata hai, agli baar wahi se load hota hai. */
+let paddleEngine=null,paddleLoading=null;
+async function paddleModelUrl(name){
+  const url="https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/"+name+"_onnx_infer.tar";
+  let cache=null;
+  try{cache=await caches.open("paddle-ocr-models-v1");
+    const hit=await cache.match("/models/"+name+".tar");
+    if(hit)return URL.createObjectURL(await hit.blob());
+  }catch(e){}
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await fetch(url+(attempt?"?r="+Math.random().toString(36).slice(2):""),{mode:"cors"});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const blob=await r.blob();
+      if(cache){try{await cache.put("/models/"+name+".tar",new Response(blob));}catch(e){}}
+      return URL.createObjectURL(blob);
+    }catch(e){if(attempt===1)throw e;}
+  }
+}
+window.paddlePredict=async(canvas)=>{
+  if(!paddleEngine){
+    if(!paddleLoading){
+      paddleLoading=(async()=>{
+        const {PaddleOCR}=await import("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm");
+        const [det,rec]=await Promise.all([paddleModelUrl("PP-OCRv6_tiny_det"),paddleModelUrl("PP-OCRv6_tiny_rec")]);
+        paddleEngine=await PaddleOCR.create({
+          textDetectionModelName:"PP-OCRv6_tiny_det",textDetectionModelAsset:{url:det},
+          textRecognitionModelName:"PP-OCRv6_tiny_rec",textRecognitionModelAsset:{url:rec},
+          ortOptions:{backend:"auto",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0/dist/"}});
+        return paddleEngine;
+      })();
+    }
+    await paddleLoading;
+  }
+  const [result]=await paddleEngine.predict(canvas);
+  return result;
+};
+</script>
 <style>
   :root{
     --bg:#07080a; --panel:#101216; --panel2:#15181f; --line:#232833;
@@ -154,7 +194,7 @@
 <div class="brandMark">Black Raven Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 23 Dec 2026 · Slotlist + Points Table v9</p>
+<p id="versionMarker">Version: 23 Dec 2026 · Slotlist + Points Table v10</p>
 <div class="goldRule"></div>
 </header>
 
@@ -345,17 +385,28 @@ function parseSlotlist(words){
   const discord=[];
   for(const line of groupLines(words)){
     const text=line.words.map(w=>w.text).join(" ");
-    const m=/Slot\s*(\d{1,3})\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,5})[\]\)]/i.exec(text);
+    /* PaddleOCR kabhi ek-ank wala slot number chhod deta hai ("slot" akela
+       reh jata hai, number gayab) — aisi line bhi rakho, slot kram se
+       lagega aur inferred flag ke saath verify table mein dikhega. */
+    const m=/Slot\s*(\d{1,3})?\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,5})[\]\)]/i.exec(text);
     if(!m)continue;
-    let slot=+m[1];
-    if(slot>30)slot=+String(slot).slice(0,2); /* "Slot 10" OCR mein "106" padha gaya tha */
-    if(slot<1||slot>30)continue;
+    let slot=m[1]?+m[1]:null;
+    if(slot!==null&&slot>30)slot=+String(slot).slice(0,2); /* "Slot 10" OCR mein "106" padha gaya tha */
+    if(slot!==null&&(slot<1||slot>30))slot=null;
     const name=m[2].replace(/@\S+/g,"").replace(/\s+/g," ").trim();
     if(name)discord.push({slot,tag:m[3].toUpperCase(),name,truncated:false,inferred:false,x:line.words[0].bbox.x0});
   }
   if(discord.length>=3){
+    /* bina number wali line ka slot aas-paas ke pakke slot se kram mein */
+    discord.forEach((e,i)=>{
+      if(e.slot!==null)return;
+      const prev=discord.slice(0,i).reverse().find(x=>x.slot!==null);
+      const next=discord.slice(i+1).find(x=>x.slot!==null);
+      if(prev){e.slot=prev.slot+(i-discord.indexOf(prev));e.inferred=true;}
+      else if(next){e.slot=next.slot-(discord.indexOf(next)-i);e.inferred=true;}
+    });
     const seen={};
-    return discord.filter(e=>!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
+    return discord.filter(e=>e.slot!==null&&e.slot>=1&&e.slot<=30&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
   }
   const entries=[];
   const lines=groupLines(words);
@@ -1859,77 +1910,51 @@ $("changeSlotlistBtn").onclick=()=>{
 function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
 async function prep(file,mode){
   const img=await loadImage(file);
-  /* resultSmall: wahi photo chhote size par — browser OCR ek size par digit
-     galat padhta hai (0 ka 10) to dusre size par aksar sahi padhta hai,
-     aur vote mein galti pakdi jati hai. */
-  const scale=mode==="resultSmall"?0.55:(img.width<1600?2:1);
+  /* PaddleOCR asli photo par sabse sahi padhta hai, isliye koi threshold/
+     binarize nahi. resultSmall: wahi photo chhote size par dusra pass,
+     taaki finishes digit par vote ho sake. */
+  const scale=mode==="resultSmall"?0.4:Math.min(1,2000/img.width);
   const c=document.createElement("canvas");
   let map={ox:0,oy:0,k:1};
   if(mode==="lobbyCrop"){
-    /* Lobby grid wala hissa kaat kar bada karo — chhoti/compressed photo
-       mein naam bade honge to OCR pakad lega. Words ke coordinate wapas
-       poori photo ke hisaab mein badle jate hain (map). */
+    /* Lobby grid wala hissa kaat kar bada karo — kamzor photo mein naam
+       bade honge to OCR pakad lega. Coordinate wapas poori photo ke
+       hisaab mein badle jate hain (map). */
     const cx=img.width*0.09,cy=img.height*0.08,cw=img.width*0.81,ch=img.height*0.90;
     const zoom=1.4;
-    c.width=Math.round(cw*scale*zoom);c.height=Math.round(ch*scale*zoom);
+    c.width=Math.round(cw*zoom);c.height=Math.round(ch*zoom);
     c.getContext("2d").drawImage(img,cx,cy,cw,ch,0,0,c.width,c.height);
-    map={ox:cx*scale,oy:cy*scale,k:1/zoom};
+    map={ox:cx,oy:cy,k:1/zoom};
   }else{
     c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
   }
-  const ctx=c.getContext("2d");
-  if(mode==="result"||mode==="result2"||mode==="resultWhite"||mode==="resultSmall"){
-    const d=ctx.getImageData(0,0,c.width,c.height);
-    const vMin=mode==="result"?140:((mode==="result2"||mode==="resultSmall")?120:170), sMax=mode==="result"?120:90;
-    for(let i=0;i<d.data.length;i+=4){
-      const r=d.data[i],g=d.data[i+1],b=d.data[i+2];
-      const v=Math.max(r,g,b), mn=Math.min(r,g,b);
-      const s=v===0?0:((v-mn)/v)*255;
-      const out=(v>vMin&&s<sMax)?0:255;
-      d.data[i]=d.data[i+1]=d.data[i+2]=out;
-    }
-    ctx.putImageData(d,0,0);
-  }
-  if(mode==="threshold"||mode==="lobby"||mode==="lobbyCrop"){
-    /* Lobby mein mare hue player ka naam GREY hota hai (photo 2 mein poori
-       CG team grey thi) — 140 wala threshold use mita deta tha, isiliye
-       lobby pakad mein nahi aa raha tha. Lobby pass mein halka threshold
-       (72) rakho taaki grey naam bhi kaale akshar ban jayein. */
-    const cut=(mode==="threshold")?140:72;
-    const d=ctx.getImageData(0,0,c.width,c.height);
-    for(let i=0;i<d.data.length;i+=4){
-      const g=0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2];
-      const v=g>cut?0:255;d.data[i]=d.data[i+1]=d.data[i+2]=v;
-    }
-    ctx.putImageData(d,0,0);
-  }
-  if(mode==="lobbyInv"){
-    /* Ulta grayscale: safed naam kaale, kaala box safed — threshold par
-       jo naam garble hue, is pass mein aksar saaf padhte hain */
-    const d=ctx.getImageData(0,0,c.width,c.height);
-    for(let i=0;i<d.data.length;i+=4){
-      const g=255-(0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2]);
-      d.data[i]=d.data[i+1]=d.data[i+2]=g;
-    }
-    ctx.putImageData(d,0,0);
-  }
-  return{url:c.toDataURL("image/png"),w:Math.round(img.width*scale),h:Math.round(img.height*scale),map};
+  return{canvas:c,w:Math.round(img.width*scale),h:Math.round(img.height*scale),map};
 }
-let ocrWorker=null;
 async function ocr(file,mode,label){
   const p=await prep(file,mode);
-  let data;
-  try{
-    if(!ocrWorker)ocrWorker=await Tesseract.createWorker("eng");
-    data=(await ocrWorker.recognize(p.url)).data;
-  }catch(e){
-    data=(await Tesseract.recognize(p.url,"eng")).data;
+  const result=await window.paddlePredict(p.canvas);
+  const items=result.items||[];
+  $("rawText").textContent+="--- "+label+" ---\n"+items.map(i=>i.text).join("\n")+"\n";
+  /* Paddle har line ek item deta hai; parser ko shabd + position chahiye,
+     isliye line ko shabdon mein todo aur x aksharon ke hisaab se baanto. */
+  const words=[];
+  for(const it of items){
+    const xs=it.poly.map(q=>q[0]),ys=it.poly.map(q=>q[1]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const toks=String(it.text||"").split(/\s+/).filter(Boolean);
+    const total=toks.reduce((n,t)=>n+t.length,0)+(toks.length-1);
+    let cursor=0;
+    for(const t of toks){
+      const wx0=x0+(x1-x0)*(cursor/Math.max(total,1));
+      cursor+=t.length;
+      const wx1=x0+(x1-x0)*(cursor/Math.max(total,1));
+      cursor+=1;
+      words.push({text:t,confidence:Math.round((it.score||0)*100),bbox:{
+        x0:p.map.ox+wx0*p.map.k,x1:p.map.ox+wx1*p.map.k,
+        y0:p.map.oy+y0*p.map.k,y1:p.map.oy+y1*p.map.k}});
+    }
   }
-  $("rawText").textContent+="--- "+label+" ---\n"+data.text+"\n";
-  const words=(data.words||[]).map(w=>({text:w.text,confidence:w.confidence,bbox:{
-    x0:p.map.ox+w.bbox.x0*p.map.k,x1:p.map.ox+w.bbox.x1*p.map.k,
-    y0:p.map.oy+w.bbox.y0*p.map.k,y1:p.map.oy+w.bbox.y1*p.map.k}}));
   return{words,w:p.w,h:p.h};
 }
 
@@ -1945,26 +1970,16 @@ async function readLobbyPhotos(slotTeams){
   for(let i=0;i<uploads.lobby.length;i++){
     const firstSlot=parseInt(uploads.lobby[i].firstSlot)||null;
     $("status").textContent="Reading lobby image "+(i+1)+" of "+uploads.lobby.length+"…";
-    /* Do pass (halka threshold + purana threshold) + ulta pass hamesha,
-       kam mile to grid kaat-bada karke ek aur pass, phir bhi na mile
-       to raw. Sabse zyada box/player wala pass base banta hai. */
+    /* PaddleOCR ek pass mein naam saaf padhta hai; kam mile to grid
+       kaat-bada karke ek aur pass, dono merge ho jate hain. */
     const passes=[];
-    const r=await ocr(uploads.lobby[i].file,"lobby","Lobby "+(i+1));
+    const r=await ocr(uploads.lobby[i].file,"raw","Lobby "+(i+1));
     passes.push(parseLobby(r.words,r.w,r.h,firstSlot));
-    const r2=await ocr(uploads.lobby[i].file,"threshold","Lobby "+(i+1)+" (pass 2)");
-    passes.push(parseLobby(r2.words,r2.w,r2.h,firstSlot));
-    const rInv=await ocr(uploads.lobby[i].file,"lobbyInv","Lobby "+(i+1)+" (inverted pass)");
-    passes.push(parseLobby(rInv.words,rInv.w,rInv.h,firstSlot));
     let lb=mergeLobbyPasses(passes,firstSlot);
     const playerCount=()=>lb.reduce((n,b)=>n+b.players.length,0);
     if(lb.length<6||lb.some(b=>b.players.length<3)){
       const rCrop=await ocr(uploads.lobby[i].file,"lobbyCrop","Lobby "+(i+1)+" (grid crop)");
       passes.push(parseLobby(rCrop.words,rCrop.w,rCrop.h,firstSlot));
-      lb=mergeLobbyPasses(passes,firstSlot);
-    }
-    if(!lb.length){
-      const rRaw=await ocr(uploads.lobby[i].file,"raw","Lobby "+(i+1)+" (raw)");
-      passes.push(parseLobby(rRaw.words,rRaw.w,rRaw.h,firstSlot));
       lb=mergeLobbyPasses(passes,firstSlot);
     }
     if(lb.length)
@@ -2118,14 +2133,13 @@ $("generateBtn").onclick=async()=>{
     let resultTeams=[];
     for(let i=0;i<uploads.result.length;i++){
       $("status").textContent="Reading result image "+(i+1)+" of "+uploads.result.length+"…";
-      const r=await ocr(uploads.result[i],"result2","Result "+(i+1));
-      const r2=await ocr(uploads.result[i],"result","Result "+(i+1)+" (pass 2)");
-      const r3=await ocr(uploads.result[i],"resultWhite","Result "+(i+1)+" (names)");
+      /* Do pass: poori photo + chhota size, finishes digit par vote */
+      const r=await ocr(uploads.result[i],"raw","Result "+(i+1));
       const r4=await ocr(uploads.result[i],"resultSmall","Result "+(i+1)+" (small)");
       const sx=r.w/r4.w,sy=r.h/r4.h;
       const r4words=r4.words.map(w=>({text:w.text,confidence:w.confidence,
         bbox:{x0:w.bbox.x0*sx,x1:w.bbox.x1*sx,y0:w.bbox.y0*sy,y1:w.bbox.y1*sy}}));
-      resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r2.words},{words:r3.words,names:true},{words:r4words}]));
+      resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r4words}]));
     }
     resultTeams=dedupeResultTeams(resultTeams);
     const synced=syncTeams(slotTeams,boxes,resultTeams);
@@ -2143,7 +2157,7 @@ $("generateBtn").onclick=async()=>{
   }catch(e){
     $("status").textContent="Could not read the images. Check your connection and try again.";
   }
-  btn.disabled=false;updateGate();
+  btn.disabled=false;
 };
 
 /* ===== Step 1: slotlist generate + verify ===== */
@@ -2158,11 +2172,6 @@ $("slotGenerateBtn").onclick=async()=>{
       $("slotStatus").textContent="Reading slot list image "+(i+1)+" of "+uploads.slot.length+"…";
       const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
       slotTeams=slotTeams.concat(parseSlotlist(r.words));
-      /* dusra pass (threshold): pehle pass mein koi team/tag reh jaye to
-         yahan se mil jaye; pehle pass wali team hi rakhi jayegi */
-      const r2=await ocr(uploads.slot[i],"threshold","Slotlist "+(i+1)+" (pass 2)");
-      for(const t of parseSlotlist(r2.words))
-        if(!slotTeams.some(x=>x.slot===t.slot))slotTeams.push(t);
     }
     const seen={};
     slotlistDraft=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
