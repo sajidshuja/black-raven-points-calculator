@@ -13,6 +13,9 @@
   button{background:#ffd400;color:#000;border:none;padding:12px 22px;font-size:16px;font-weight:bold;border-radius:8px;cursor:pointer;margin:6px}
   button:disabled{background:#555;color:#999;cursor:not-allowed}
   .removeBtn{background:#c0392b;color:#fff;padding:4px 10px;font-size:13px}
+  .verifiedBtn{background:#2e9e4f;color:#fff}
+  .notVerifiedBtn{background:#c0392b;color:#fff}
+  #versionMarker{color:#ffd400;font-weight:bold}
   .smallBtn{padding:8px 14px;font-size:14px}
   input[type=file]{color:#fff;margin:10px 0}
   #status{color:#ffd400;min-height:22px;text-align:center}
@@ -36,13 +39,29 @@
 <body>
 <h1>BLACK RAVEN ESPORTS</h1>
 <h2>AI Points Calculator — BGMI Scrims</h2>
-<p class="note">PointCalc style: pehle slotlist se team list banti hai, lobby slot number par sync hota hai, aur result ki team players ke naam se lobby slot se match hoti hai.<br>
+<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist Verify v2</p>
+<p class="note"><b>Step 1:</b> Slotlist photo daal kar pehle slotlist generate karo, table check/theek karke <b>Verified</b> dabao. <b>Step 2:</b> Phir result + lobby photo se PT banega — PT usi verified slotlist par banega jo tumne dekhi hai.<br>
 Jo match nahi hoga wo flag hoga — table mein khud theek kar sakte ho. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
 <div class="box"><h2>1. Slotlist <span class="count" id="slotCount">(0 photo)</span></h2>
-<p>Slotlist poster/screenshot upload karo. Isi se team list banegi.</p>
+<p>Slotlist poster/screenshot upload karo, phir <b>Slotlist Generate Karo</b> dabao. Tool pehle sirf slotlist ki table dikhayega — slot, tag aur team naam check karke galat ho to wahi theek kar do, phir neeche <b>Verified</b> dabao. Bina Verified dabaye PT nahi banega, kyunki slotlist galat hogi to PT bhi galat aayega.</p>
 <input type="file" id="slotInput" accept="image/*" multiple>
-<div id="slotList"></div></div>
+<div id="slotList"></div>
+<div class="center"><button id="slotGenerateBtn" disabled>Slotlist Generate Karo</button>
+<p id="slotStatus" class="note"></p></div>
+<div id="slotVerifyBox" style="display:none">
+<table><thead><tr><th>Slot</th><th>Tag</th><th>Team</th><th>Note</th><th></th></tr></thead>
+<tbody id="slotVerifyBody"></tbody></table>
+<div class="center">
+<button class="smallBtn" id="slotAddTeamBtn">+ Team Add Karo</button>
+</div>
+<p class="note" style="font-size:16px">Upar wali slotlist sahi hai?</p>
+<div class="center">
+<button class="verifiedBtn" id="slotVerifiedBtn">✓ Verified — Slotlist Sahi Hai</button>
+<button class="notVerifiedBtn" id="slotNotVerifiedBtn">✕ Not Verified — Galat Hai</button>
+<p id="slotVerifyStatus" class="note"></p>
+</div>
+</div></div>
 
 <div class="box"><h2>2. Result Screenshots <span class="count" id="resultCount">(0 photo)</span></h2>
 <p>Match result wale screenshots upload karo — left mein rank 1-2, right gold panel mein baaki ranks. Right panel scroll karke har page ki photo daal do — <b>18 teams hain to lagbhag 6 result photo</b> lagegi (har photo mein 3 rank), kam photo daali to beech ke rank gayab rahenge aur table mein ? aayega; rank 1-2 har photo mein repeat hote hain, wo khud dedupe ho jayenge. Result mein team naam nahi hota, players ke naam se lobby slot se match hoga.</p>
@@ -802,6 +821,12 @@ function calcPoints(teams,placement,finishPts){
 
 const uploads={slot:[],result:[],lobby:[]}; /* lobby items {file,firstSlot} */
 let reviewTeams=[];
+/* Slotlist verify flow (Sajid, 22 Dec): pehle slotlist generate + user verify,
+   phir PT. verifiedSlotTeams = user ki dekhi/theek ki hui list ka snapshot;
+   PT isi par banta hai, slotlist dobara OCR nahi hoti. Photo badle ya table
+   edit ho to verified reset — dobara Verified dabana padega. */
+let slotlistDraft=[];
+let verifiedSlotTeams=null;
 const $=id=>document.getElementById(id);
 const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 
@@ -811,7 +836,9 @@ const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 ["slot","result","lobby"].forEach(sec=>{
   $(sec+"Input").addEventListener("change",e=>{
     for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f,firstSlot:""}:f);
-    e.target.value="";renderFiles(sec);updateGate();
+    e.target.value="";renderFiles(sec);
+    if(sec==="slot")resetSlotlistVerification(true);
+    updateGate();
   });
 });
 function renderFiles(sec){
@@ -823,17 +850,37 @@ function renderFiles(sec){
     if(sec==="lobby")html+='<span>Pehla slot: <input type="number" min="1" max="30" value="'+item.firstSlot+'" style="width:52px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px" onchange="uploads.lobby['+i+'].firstSlot=this.value"></span>';
     html+='<button class="removeBtn">Remove</button>';
     div.innerHTML=html;
-    div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);updateGate();};
+    div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);if(sec==="slot")resetSlotlistVerification(true);updateGate();};
     list.appendChild(div);
   });
   $(sec+"Count").textContent="("+uploads[sec].length+" photo)";
 }
 function updateGate(){
   const missing=["slot","result","lobby"].filter(s=>!uploads[s].length);
-  $("generateBtn").disabled=missing.length>0;
-  $("status").textContent=missing.length
-    ?"Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai. Teeno section mein kam se kam 1-1 photo chahiye."
-    :"Teeno section ready hain. Generate Result dabao.";
+  $("slotGenerateBtn").disabled=!uploads.slot.length;
+  /* PT tab tak nahi banega jab tak slotlist Verified na ho */
+  $("generateBtn").disabled=missing.length>0||!verifiedSlotTeams;
+  if(!uploads.slot.length)
+    $("status").textContent="Step 1: Pehle Slotlist photo daalo, slotlist generate karke Verified dabao.";
+  else if(!slotlistDraft.length)
+    $("status").textContent="Step 1: Slotlist Generate Karo dabao — pehle slotlist ki table check hogi, phir PT banega.";
+  else if(!verifiedSlotTeams)
+    $("status").textContent="Slotlist verify baaki hai — upar table check/theek karke Verified dabao. Bina verify kiye PT nahi banega.";
+  else if(missing.length)
+    $("status").textContent="✓ Slotlist Verified. Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai.";
+  else
+    $("status").textContent="✓ Slotlist Verified, teeno section ready hain. Generate Result dabao.";
+}
+function resetSlotlistVerification(clearDraft){
+  verifiedSlotTeams=null;
+  if(clearDraft){
+    slotlistDraft=[];
+    $("slotVerifyBox").style.display="none";
+    $("slotVerifyBody").innerHTML="";
+    $("slotVerifyStatus").textContent="";
+    $("slotStatus").textContent=uploads.slot.length
+      ?"Slotlist photo badal gayi hai — Slotlist Generate Karo dabakar nayi table phir se verify karo.":"";
+  }
 }
 updateGate();
 
@@ -883,24 +930,19 @@ async function ocr(file,mode,label){
 }
 
 $("generateBtn").onclick=async()=>{
+  if(!verifiedSlotTeams){
+    $("status").textContent="Pehle slotlist generate karke Verified dabao — bina verify kiye PT nahi banega.";
+    $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
+    return;
+  }
   const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
   if(blankLobby&&!confirm("⚠ "+blankLobby+" lobby photo ka pehla slot khali hai.\n\nTool player naam se guess karega, par galat guess se rank galat team ko ja sakta hai. Pakka karne ke liye har lobby photo ke saamne uska pehla slot number likh do.\n\nPhir bhi Generate karun?"))return;
   if(uploads.result.length<3&&!confirm("⚠ Sirf "+uploads.result.length+" result photo hai.\n\nHar result photo mein sirf 3 rank aate hain (rank 1-2 repeat). 18 teams ke liye lagbhag 6 photo chahiye, warna beech ke ranks table mein ? rahenge.\n\nPhir bhi Generate karun?"))return;
-  const btn=$("generateBtn");btn.disabled=true;$("rawText").textContent="";
+  const btn=$("generateBtn");btn.disabled=true;
   try{
-    let slotTeams=[];
-    for(let i=0;i<uploads.slot.length;i++){
-      $("status").textContent="Slotlist photo "+(i+1)+"/"+uploads.slot.length+" padh raha hai...";
-      const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
-      slotTeams=slotTeams.concat(parseSlotlist(r.words));
-      /* dusra pass (threshold): pehle pass mein koi team/tag reh jaye to
-         yahan se mil jaye; pehle pass wali team hi rakhi jayegi */
-      const r2=await ocr(uploads.slot[i],"threshold","Slotlist "+(i+1)+" (pass 2)");
-      for(const t of parseSlotlist(r2.words))
-        if(!slotTeams.some(x=>x.slot===t.slot))slotTeams.push(t);
-    }
-    const seen={};slotTeams=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
-    if(!slotTeams.length){$("status").textContent="Slotlist se koi team nahi mili. Saaf original slotlist photo try karo.";btn.disabled=false;return;}
+    /* PT user ki verified slotlist par hi banega — slotlist dobara OCR
+       nahi hogi, warna user ki theek ki hui list badal jayegi. */
+    const slotTeams=verifiedSlotTeams.map(t=>({...t}));
 
     let boxes=[];
     for(let i=0;i<uploads.lobby.length;i++){
@@ -958,6 +1000,108 @@ $("generateBtn").onclick=async()=>{
   btn.disabled=false;updateGate();
 };
 
+/* ===== Step 1: slotlist generate + verify ===== */
+$("slotGenerateBtn").onclick=async()=>{
+  if(!uploads.slot.length)return;
+  const btn=$("slotGenerateBtn");btn.disabled=true;
+  resetSlotlistVerification(true);
+  $("rawText").textContent="";
+  try{
+    let slotTeams=[];
+    for(let i=0;i<uploads.slot.length;i++){
+      $("slotStatus").textContent="Slotlist photo "+(i+1)+"/"+uploads.slot.length+" padh raha hai...";
+      const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
+      slotTeams=slotTeams.concat(parseSlotlist(r.words));
+      /* dusra pass (threshold): pehle pass mein koi team/tag reh jaye to
+         yahan se mil jaye; pehle pass wali team hi rakhi jayegi */
+      const r2=await ocr(uploads.slot[i],"threshold","Slotlist "+(i+1)+" (pass 2)");
+      for(const t of parseSlotlist(r2.words))
+        if(!slotTeams.some(x=>x.slot===t.slot))slotTeams.push(t);
+    }
+    const seen={};
+    slotlistDraft=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
+    if(!slotlistDraft.length){
+      $("slotStatus").textContent="Slotlist se koi team nahi mili. Saaf original slotlist photo try karo.";
+      updateGate();return;
+    }
+    renderSlotlistDraft();
+    $("slotVerifyBox").style.display="block";
+    $("slotStatus").textContent=slotlistDraft.length+" teams mili. Table check karo — galat slot/tag/naam yahi theek kar do, team add/delete bhi kar sakte ho.";
+    $("slotVerifyStatus").textContent="Table sahi hai to Verified dabao, galat hai to Not Verified dabakar pehle theek karo.";
+    $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
+  }catch(e){
+    $("slotStatus").textContent="Slotlist photo padhne mein problem aayi. Internet check karke phir try karo.";
+  }
+  updateGate();
+};
+function renderSlotlistDraft(){
+  const body=$("slotVerifyBody");body.innerHTML="";
+  slotlistDraft.forEach((t,i)=>{
+    const notes=[];
+    if(t.inferred)notes.push("Slot number guess hai, check karo");
+    if(t.truncated)notes.push("Naam slotlist mein kata hua tha, pura naam likh do");
+    const tr=document.createElement("tr");
+    if(notes.length)tr.className="flagged";
+    tr.innerHTML=
+      '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
+      '<td><input class="tag" value="'+esc(t.tag)+'" data-f="tag"></td>'+
+      '<td><input class="team" value="'+esc(t.name)+'" data-f="name"></td>'+
+      '<td class="flag">'+notes.map(esc).join("<br>")+'</td>'+
+      '<td><button class="removeBtn">✕</button></td>';
+    tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
+      const f=inp.dataset.f;
+      t[f]=(f==="tag"||f==="name")?inp.value.trim():(inp.value===""?null:+inp.value);
+      if(f==="tag")t.tag=t.tag.toUpperCase();
+      if(f==="name")t.name=t.name.replace(/@\S+/g,"").replace(/\s+/g," ").trim();
+      /* Table badli to purani verification khatam — dobara Verified dabao */
+      if(verifiedSlotTeams){
+        verifiedSlotTeams=null;
+        $("slotVerifyStatus").textContent="Table badal gayi hai — dobara check karke Verified dabao. Tab tak PT nahi banega.";
+      }
+      updateGate();
+    });
+    tr.querySelector(".removeBtn").onclick=()=>{
+      slotlistDraft.splice(i,1);
+      if(verifiedSlotTeams)verifiedSlotTeams=null;
+      renderSlotlistDraft();
+      $("slotVerifyStatus").textContent="Team delete ho gayi — table phir check karke Verified dabao.";
+      updateGate();
+    };
+    body.appendChild(tr);
+  });
+}
+$("slotAddTeamBtn").onclick=()=>{
+  slotlistDraft.push({slot:slotlistDraft.length?Math.max(...slotlistDraft.map(t=>t.slot||0))+1:1,tag:"",name:"",truncated:false,inferred:false});
+  if(verifiedSlotTeams)verifiedSlotTeams=null;
+  renderSlotlistDraft();
+  $("slotVerifyStatus").textContent="Nayi team add ho gayi — slot, tag aur naam likh kar Verified dabao.";
+  updateGate();
+};
+$("slotVerifiedBtn").onclick=()=>{
+  if(!slotlistDraft.length){$("slotVerifyStatus").textContent="Pehle Slotlist Generate Karo dabao.";return;}
+  const seen={},problems=[];
+  for(const t of slotlistDraft){
+    if(!t.slot||t.slot<1||t.slot>30)problems.push("ek team ka slot number galat/khali hai");
+    else if(seen[t.slot])problems.push("slot "+t.slot+" do teams par hai");
+    seen[t.slot]=1;
+    if(!t.name)problems.push("slot "+(t.slot||"?")+" ka team naam khali hai");
+  }
+  if(problems.length){
+    verifiedSlotTeams=null;
+    $("slotVerifyStatus").textContent="✕ Verified nahi hua: "+[...new Set(problems)].join("; ")+". Table theek karke phir Verified dabao.";
+    updateGate();return;
+  }
+  verifiedSlotTeams=slotlistDraft.map(t=>({...t})).sort((a,b)=>a.slot-b.slot);
+  $("slotVerifyStatus").textContent="✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega. Ab result + lobby photo daal kar Generate Result dabao.";
+  updateGate();
+};
+$("slotNotVerifiedBtn").onclick=()=>{
+  verifiedSlotTeams=null;
+  $("slotVerifyStatus").textContent="✕ Not Verified — table mein galat slot/tag/naam theek karo, team add/delete bhi kar sakte ho. Theek ho jaye to Verified dabao. Tab tak PT nahi banega.";
+  updateGate();
+  const first=$("slotVerifyBody").querySelector("input");
+  if(first)first.focus();
+};
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");}
 let lastUnmatched=[];
 function renderReview(unmatched){
