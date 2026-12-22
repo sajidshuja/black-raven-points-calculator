@@ -49,10 +49,10 @@
   .themeCard{background:#1c1c1c;color:#fff;border:3px solid #444;border-radius:12px;padding:10px;width:150px;font-size:14px}
   .themeCard.selected{border-color:#ffd400}
   .themePreview{border-radius:8px;padding:12px 8px;min-height:86px;text-align:center;position:relative}
-  .themePreview .tpOrg{font-size:9px;letter-spacing:2px;opacity:.75}
+  .themePreview .tpOrg{font-size:9px;letter-spacing:2px}
   .themePreview .tpEvent{font-size:15px;font-weight:bold;margin:3px 0 8px}
   .themePreview .tpRow{font-size:11px;border-radius:4px;padding:3px 6px;margin:3px 0;text-align:left}
-  .themePreview .tpError{position:absolute;right:8px;bottom:5px;font-size:9px;font-weight:bold;letter-spacing:2px;opacity:.7}
+  .themePreview .tpError{position:absolute;right:8px;bottom:5px;font-size:9px;font-weight:bold;letter-spacing:2px}
   .customFields{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center;margin:12px 0}
   .customFields label{color:#ccc;font-size:14px}
   .customFields input[type=color]{width:52px;height:38px;border:1px solid #444;border-radius:8px;background:#222;vertical-align:middle}
@@ -63,7 +63,7 @@
 <body>
 <h1>BLACK RAVEN ESPORTS</h1>
 <h2>AI Points Calculator — BGMI Scrims</h2>
-<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v4</p>
+<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v5</p>
 <p class="note">Kya banana hai, pehle wo chuno. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
 <div class="box center" id="homeBox">
@@ -126,6 +126,7 @@
 <label>Background photo (optional) <input type="file" id="customBgPhoto" accept="image/*"></label>
 <button class="smallBtn" id="customBgRemoveBtn" style="display:none">Photo Hatao</button>
 </div>
+<p class="note" id="customContrastNote"></p>
 </div>
 <div class="center">
 <canvas id="slotPreviewCanvas" width="1080" height="600"></canvas>
@@ -276,8 +277,9 @@ function parseSlotlist(words){
     const bm=/\[([A-Za-z0-9]{1,5})\]/.exec(e.name);
     if(bm&&!e.tag)e.tag=bm[1].toUpperCase();
     e.name=e.name.replace(/\[[A-Za-z0-9]{1,5}\]/g,"").replace(/@\S+/g,"").trim();
-    /* OCR kabhi tag ko naam ke aage jod deta hai: "BS BLUE STAR..." */
-    if(e.tag&&e.name.toUpperCase().startsWith(e.tag+" "))e.name=e.name.slice(e.tag.length+1);
+    /* OCR kabhi tag ko naam ke aage jod deta hai: "BS BLUE STAR..." —
+       tag garbled ho tab bhi initials se pakad kar hatao */
+    e.name=stripTagPrefix(e.name,e.tag);
     e.name=e.name.replace(/([A-Za-z])ESPOR/g,"$1 ESPOR").replace(/([A-Za-z])ESP(\.\.\.)?$/g,"$1 ESP$2")
       .replace(/\s+/g," ").trim();
   }
@@ -897,11 +899,34 @@ function calcPoints(teams,placement,finishPts){
 }
 /* Team naam saaf rakho: bracket wala tag aur @username user ko nahi dikhega.
    Tag andar matching ke liye alag se rakha hai, user ko add nahi karna. */
-function cleanTeamName(name){
-  return String(name==null?"":name)
+function confusableTag(s){
+  return norm(s).replace(/8/g,"B").replace(/0/g,"O").replace(/1/g,"I").replace(/5/g,"S");
+}
+/* Naam ke aage chipka poster tag hatao: "BS BLUE STAR" -> "BLUE STAR".
+   Tag field se mile (OCR garble ke saath bhi, 8S=BS), ya aage wale naam
+   ke initials se mile (BS=Blue Star, TE=Trouble Esports) tabhi hatao —
+   "TEAM XOL", "7 WARRIOR", "TSL ESPORTS", "NO MERCY CREW" ka asli
+   hissa nahi katna chahiye. */
+function stripTagPrefix(name,tag){
+  const toks=String(name||"").split(" ").filter(Boolean);
+  if(toks.length<2)return name;
+  const p=toks[0],rest=toks.slice(1),pu=p.toUpperCase();
+  if(!/^[A-Za-z0-9]{2,4}$/.test(p))return name;
+  if(["TEAM","THE","NEW","PRO","TOP","ONE","ALL"].indexOf(pu)>=0)return name;
+  if(tag&&confusableTag(p)===confusableTag(tag))return rest.join(" ");
+  const initials=rest.map(t=>t[0].toUpperCase()).join("");
+  if(rest.length>=2&&initials.indexOf(pu)===0)return rest.join(" ");
+  if(pu.length===2&&/^[A-Z]{2}$/.test(pu)&&rest.length>=3&&
+     ["NO","ON","IN","OF","TO","GO","UP","MY"].indexOf(pu)<0&&
+     /ESPORT|CREW/i.test(rest.join(" ")))return rest.join(" ");
+  return name;
+}
+function cleanTeamName(name,tag){
+  const cleaned=String(name==null?"":name)
     .replace(/\[[A-Za-z0-9]{1,5}\]/g,"")
     .replace(/@\S+/g,"")
     .replace(/\s+/g," ").trim();
+  return stripTagPrefix(cleaned,tag);
 }
 function ptFileName(eventHeading){
   const slug=String(eventHeading||"").toLowerCase()
@@ -955,9 +980,9 @@ function drawPointsTable(ctx,rows,orgName,eventHeading){
     ctx.moveTo(pad,y+rowH);ctx.lineTo(W-pad,y+rowH);ctx.stroke();
     ctx.fillStyle="#ffffff";ctx.font="23px Arial, sans-serif";
     const cy=y+rowH/2;
-    let name=cleanTeamName(t.name||"");
+    let name=cleanTeamName(t.name||"",t.tag);
     while(name.length>3&&ctx.measureText(name).width>cols[1].w-70)name=name.slice(0,-1);
-    if(name!==cleanTeamName(t.name||""))name=name.trim()+"…";
+    if(name!==cleanTeamName(t.name||"",t.tag))name=name.trim()+"…";
     const vals=[String(i+1),name+(flagged?"  ⚠":""),t.rank==null?"?":"#"+t.rank,
       String(t.finishes==null?0:t.finishes),String(t.placementPts||0),
       String(t.finishPts||0),String(t.total||0)];
@@ -980,6 +1005,42 @@ function drawPointsTable(ctx,rows,orgName,eventHeading){
    Theme mein sirf rang hain; ERROR har theme mein neeche right corner
    par rahega. Custom theme mein user apne rang / background photo de
    sakta hai. Canvas se khud render — bahari library nahi. */
+/* Rang padha jaye ye pakka karo: custom theme mein user gehra laal text
+   kaale background par chun le to naam dikhte hi nahi (Sajid ka 22 Dec
+   screenshot). Contrast kam ho to rang ko safed/kaale ki taraf itna
+   badlo ki padha jaye — download unreadable kabhi na ho. */
+function hexRgb(hex){
+  const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||"").trim());
+  if(!m)return null;
+  const n=parseInt(m[1],16);
+  return[(n>>16)&255,(n>>8)&255,n&255];
+}
+function relLum(rgb){
+  const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};
+  return 0.2126*f(rgb[0])+0.7152*f(rgb[1])+0.0722*f(rgb[2]);
+}
+function contrastRatio(fg,bg){
+  const a=hexRgb(fg),b=hexRgb(bg);
+  if(!a||!b)return 21;
+  const l1=relLum(a),l2=relLum(b);
+  return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+}
+function readableOn(fg,bg,minRatio){
+  if(!hexRgb(fg)||!hexRgb(bg))return fg;
+  if(contrastRatio(fg,bg)>=minRatio)return fg;
+  const c=hexRgb(fg);
+  let best=fg,bestRatio=contrastRatio(fg,bg);
+  for(const target of[[255,255,255],[0,0,0]]){
+    for(let step=1;step<=20;step++){
+      const mix=c.map((v,i)=>Math.round(v+(target[i]-v)*step/20));
+      const hex="#"+mix.map(v=>v.toString(16).padStart(2,"0")).join("");
+      const r=contrastRatio(hex,bg);
+      if(r>bestRatio){best=hex;bestRatio=r;}
+      if(r>=minRatio)return hex;
+    }
+  }
+  return best;
+}
 const SLOT_THEMES=[
   {id:"black-raven",name:"Black Raven",bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"},
   {id:"midnight-blue",name:"Midnight Blue",bg:"#07142e",text:"#ffffff",accent:"#38bdf8",row:"#0d2147",muted:"#a8c4e8"},
@@ -1009,19 +1070,27 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage){
     const scale=Math.max(W/bgImage.width,H/bgImage.height);
     const dw=bgImage.width*scale,dh=bgImage.height*scale;
     ctx.drawImage(bgImage,(W-dw)/2,(H-dh)/2,dw,dh);
-    /* photo par text padha jaye isliye halki kaali parat */
-    ctx.fillStyle="rgba(0,0,0,0.55)";ctx.fillRect(0,0,W,H);
+    /* photo par text padha jaye isliye kaali parat — photo dikhe bhi,
+       naam padha bhi jaye */
+    ctx.fillStyle="rgba(0,0,0,0.62)";ctx.fillRect(0,0,W,H);
   }
+  /* Background photo ho to effective background gehra maano; har rang
+     ko padhne layak contrast par lao (custom gehra laal text wala case) */
+  const effBg=bgImage?"#111111":theme.bg;
+  const textCol=readableOn(theme.text,effBg,4.5);
+  const mutedCol=readableOn(theme.muted||theme.text,effBg,4.5);
+  const accentCol=readableOn(theme.accent,effBg,3);
+  const headerCol=readableOn(theme.headerText||"#000000",accentCol,4.5);
   ctx.textBaseline="middle";
   let y=pad;
   ctx.textAlign="center";
   if(org){
-    ctx.fillStyle=theme.muted;ctx.font="bold 25px Arial, sans-serif";
+    ctx.fillStyle=mutedCol;ctx.font="bold 25px Arial, sans-serif";
     ctx.fillText(org.toUpperCase().split("").join("\u200a"),W/2,y+16);y+=36;
   }
   if(event){
     let size=46;
-    ctx.fillStyle=theme.accent;
+    ctx.fillStyle=accentCol;
     do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
     while(ctx.measureText(event).width>W-pad*2&&size>=20);
     ctx.fillText(event,W/2,y+28);y+=60;
@@ -1031,8 +1100,8 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage){
   const slotW=86;
   for(let c=0;c<L.cols;c++){
     const x=pad+c*(colW+L.colGap);
-    ctx.fillStyle=theme.accent;ctx.fillRect(x,y,colW,L.headerH);
-    ctx.fillStyle=theme.headerText||"#000000";
+    ctx.fillStyle=accentCol;ctx.fillRect(x,y,colW,L.headerH);
+    ctx.fillStyle=headerCol;
     ctx.font="bold 21px Arial, sans-serif";
     ctx.textAlign="center";ctx.fillText("SLOT",x+slotW/2,y+L.headerH/2);
     ctx.textAlign="left";ctx.fillText("TEAM",x+slotW+14,y+L.headerH/2);
@@ -1041,21 +1110,23 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage){
   teams.forEach((t,i)=>{
     const c=Math.floor(i/L.rowsPerCol),r=i%L.rowsPerCol;
     const x=pad+c*(colW+L.colGap),ry=y+r*L.rowH;
-    const flagged=!!(t.inferred||t.truncated);
-    ctx.fillStyle=flagged?"#3a2400":theme.row;
+    /* Sajid ka faisla: Verified matlab sab theek — final slotlist aur
+       download mein koi warning/flag nahi, chahe naam kata reh gaya ho.
+       Warning sirf verification page par dikhti hai. */
+    ctx.fillStyle=theme.row;
     ctx.fillRect(x,ry,colW,L.rowH-4);
-    ctx.fillStyle=theme.accent;ctx.font="bold 24px Arial, sans-serif";
+    ctx.fillStyle=accentCol;ctx.font="bold 24px Arial, sans-serif";
     ctx.textAlign="center";
     ctx.fillText(String(t.slot==null?"?":t.slot).padStart(2,"0"),x+slotW/2,ry+(L.rowH-4)/2);
-    ctx.fillStyle=flagged?"#ffb347":theme.text;
+    ctx.fillStyle=textCol;
     ctx.font="23px Arial, sans-serif";ctx.textAlign="left";
-    let name=cleanTeamName(t.name||"")+(flagged?"  ⚠":"");
+    let name=cleanTeamName(t.name||"",t.tag);
     while(name.length>3&&ctx.measureText(name).width>colW-slotW-24)name=name.slice(0,-1);
-    if(name.replace("  ⚠","")!==cleanTeamName(t.name||""))name=name.trim()+"…";
+    if(name!==cleanTeamName(t.name||"",t.tag))name=name.trim()+"…";
     ctx.fillText(name,x+slotW+14,ry+(L.rowH-4)/2);
   });
   /* ERROR signature — sabse neeche right corner, har theme mein */
-  ctx.textAlign="right";ctx.fillStyle=theme.muted;
+  ctx.textAlign="right";ctx.fillStyle=mutedCol;
   ctx.font="bold 22px Arial, sans-serif";
   ctx.fillText("E R R O R",W-pad,H-32);
   return{width:W,height:H};
@@ -1173,11 +1244,18 @@ function updateSlotlistSteps(){
 function currentTheme(){
   if(selectedThemeId==="custom"){
     const bg=$("customBg").value,text=$("customText").value,accent=$("customAccent").value;
-    const lum=parseInt(accent.slice(1,3),16)*0.299+parseInt(accent.slice(3,5),16)*0.587+parseInt(accent.slice(5,7),16)*0.114;
-    const textLum=parseInt(text.slice(1,3),16)*0.299+parseInt(text.slice(3,5),16)*0.587+parseInt(text.slice(5,7),16)*0.114;
-    return{id:"custom",name:"Custom",bg,text,accent,
-      row:textLum>150?"rgba(255,255,255,0.09)":"rgba(0,0,0,0.07)",
-      muted:text,headerText:lum>150?"#000000":"#ffffff"};
+    const effBg=customBgImage?"#111111":bg;
+    const safeText=readableOn(text,effBg,4.5);
+    const safeAccent=readableOn(accent,effBg,3);
+    const note=$("customContrastNote");
+    if(note)note.textContent=(safeText!==text||safeAccent!==accent)
+      ?"⚠ Tumhara chuna rang is background par padha nahi ja raha tha, isliye preview/download mein use padhne layak halka/gehra kar diya hai. Naam saaf dikhna sabse zaroori hai."
+      :"";
+    const lum=parseInt(safeAccent.slice(1,3),16)*0.299+parseInt(safeAccent.slice(3,5),16)*0.587+parseInt(safeAccent.slice(5,7),16)*0.114;
+    const textLum=parseInt(safeText.slice(1,3),16)*0.299+parseInt(safeText.slice(3,5),16)*0.587+parseInt(safeText.slice(5,7),16)*0.114;
+    return{id:"custom",name:"Custom",bg,text:safeText,accent:safeAccent,
+      row:textLum>150?"rgba(0,0,0,0.58)":"rgba(255,255,255,0.82)",
+      muted:safeText,headerText:lum>150?"#000000":"#ffffff"};
   }
   return SLOT_THEMES.find(t=>t.id===selectedThemeId)||SLOT_THEMES[0];
 }
@@ -1247,10 +1325,8 @@ $("slotDownloadBtn").onclick=()=>{
   drawSlotlist(canvas.getContext("2d"),verifiedSlotTeams,h.org,h.event,currentTheme(),
     selectedThemeId==="custom"?customBgImage:null);
   const fileName=slotlistFileName(h.event);
-  const flagged=verifiedSlotTeams.filter(t=>t.inferred||t.truncated).length;
   const done=()=>{
-    $("slotDownloadStatus").textContent="Slotlist image download ho gayi ("+fileName+")"+
-      (flagged?" — ⚠ "+flagged+" team flag ke saath hain (slot guess / naam kata hua), share karne se pehle check kar lo.":".");
+    $("slotDownloadStatus").textContent="Slotlist image download ho gayi ("+fileName+").";
   };
   if(canvas.toBlob){
     canvas.toBlob(blob=>{
@@ -1450,17 +1526,28 @@ function renderSlotlistDraft(){
     if(notes.length)tr.className="flagged";
     tr.innerHTML=
       '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
-      '<td><input class="team" value="'+esc(cleanTeamName(t.name))+'" data-f="name"></td>'+
+      '<td><input class="team" value="'+esc(cleanTeamName(t.name,t.tag))+'" data-f="name"></td>'+
       '<td class="flag">'+notes.map(esc).join("<br>")+'</td>'+
       '<td><button class="removeBtn">✕</button></td>';
     tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
-      t[f]=(f==="name")?cleanTeamName(inp.value):(inp.value===""?null:+inp.value);
+      if(f==="name"){
+        const oldName=cleanTeamName(t.name,t.tag);
+        t.name=cleanTeamName(inp.value,t.tag);
+        /* User ne kata naam theek karke poora likh diya to flag hatao;
+           bina theek kiye verify kare to flag final mein rahega */
+        if(t.name!==oldName&&!/\.\.\.|…$/.test(t.name))t.truncated=false;
+      }else{
+        t.slot=inp.value===""?null:+inp.value;
+        /* Slot user ne khud likha = guess nahi raha */
+        if(t.slot)t.inferred=false;
+      }
       /* Table badli to purani verification khatam — dobara Verified dabao */
       if(verifiedSlotTeams){
         verifiedSlotTeams=null;
         $("slotVerifyStatus").textContent="Table badal gayi hai — dobara check karke Verified dabao. Tab tak aage nahi badhega.";
       }
+      renderSlotlistDraft();
       updateGate();
     });
     tr.querySelector(".removeBtn").onclick=()=>{
@@ -1496,7 +1583,7 @@ $("slotVerifiedBtn").onclick=()=>{
   }
   /* tag andar matching ke liye rakha hai, user ko dikhta/add nahi karna;
      tag khali ho tab bhi Verified hoga */
-  verifiedSlotTeams=slotlistDraft.map(t=>({...t,name:cleanTeamName(t.name),tag:t.tag||""})).sort((a,b)=>a.slot-b.slot);
+  verifiedSlotTeams=slotlistDraft.map(t=>({...t,name:cleanTeamName(t.name,t.tag),tag:t.tag||""})).sort((a,b)=>a.slot-b.slot);
   $("slotVerifyStatus").textContent=currentMode==="slotlist"
     ?"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. Ab neeche headline/sub-headline bharo, theme chuno aur slotlist download karo."
     :"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega. Ab result + lobby photo daal kar Generate Result dabao.";
@@ -1519,7 +1606,7 @@ function renderReview(unmatched){
       ?'<p class="flag">⚠ Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", "+u.box.eliminations+" eliminations, players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+")</p>"
       :'<p class="flag">⚠ Result rank '+(u.team.rank==null?"?":"#"+u.team.rank)+" team match nahi hui — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+
        '<br>Ye kis team ki hai? <select id="assignSel'+ui+'" style="background:#222;color:#fff;border:1px solid #444;border-radius:6px;padding:5px">'+
-       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(cleanTeamName(t.name))+"</option>").join("")+
+       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(cleanTeamName(t.name,t.tag))+"</option>").join("")+
        '</select> <button class="smallBtn" onclick="assignUnmatched('+ui+')">Is team ko ye rank do</button></p>').join(""):"";
   const body=$("reviewBody");body.innerHTML="";
   reviewTeams.forEach((t,i)=>{
@@ -1527,14 +1614,14 @@ function renderReview(unmatched){
     if(t.flags.length)tr.className="flagged";
     tr.innerHTML=
       '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
-      '<td><input class="team" value="'+esc(cleanTeamName(t.name))+'" data-f="name"></td>'+
+      '<td><input class="team" value="'+esc(cleanTeamName(t.name,t.tag))+'" data-f="name"></td>'+
       '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="?" data-f="rank"></td>'+
       '<td><input type="number" value="'+t.finishes+'" data-f="finishes"></td>'+
       '<td class="flag">'+t.flags.map(esc).join("<br>")+(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)+" ("+(p.eliminations==null?"?":p.eliminations)+")").join(", "):"")+'</td>'+
       '<td><button class="removeBtn">✕</button></td>';
     tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
-      t[f]=(f==="name")?cleanTeamName(inp.value):(inp.value===""?null:+inp.value);
+      t[f]=(f==="name")?cleanTeamName(inp.value,t.tag):(inp.value===""?null:+inp.value);
       if(f==="rank")t.flags=t.flags.filter(x=>!/Rank nahi|rank numeral|Rank sequence|Kamzor match/.test(x));
       if(f==="finishes")t.flags=t.flags.filter(x=>!/Finishes|finishes|eliminations/.test(x));
     });
@@ -1565,7 +1652,7 @@ $("pointsBtn").onclick=()=>{
   renderHeadings();
   $("tableBody").innerHTML=rows.map((t,i)=>{
     const check=t.rank===null?"⚠ rank ?":(t.flags&&t.flags.length?"⚠ check":"");
-    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
+    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
   }).join("");
   $("resultBox").style.display="block";
   $("resultBox").scrollIntoView({behavior:"smooth"});
@@ -1574,8 +1661,8 @@ $("pointsBtn").onclick=()=>{
     const h=headingValues();
     const head=(h.org?h.org+"\n":"")+(h.event?h.event+"\n":"")+((h.org||h.event)?"":"BLACK RAVEN ESPORTS — Points Table\n");
     const text=head+rows.map((t,i)=>
-      (i+1)+". "+cleanTeamName(t.name)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" ⚠ rank check karo":(t.flags&&t.flags.length?" ⚠ check karo":""))).join("\n")
-      +(flaggedRows.length?"\n⚠ "+flaggedRows.length+" row check karni hain: "+flaggedRows.map(t=>cleanTeamName(t.name)).join(", "):"")
+      (i+1)+". "+cleanTeamName(t.name,t.tag)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" ⚠ rank check karo":(t.flags&&t.flags.length?" ⚠ check karo":""))).join("\n")
+      +(flaggedRows.length?"\n⚠ "+flaggedRows.length+" row check karni hain: "+flaggedRows.map(t=>cleanTeamName(t.name,t.tag)).join(", "):"")
       +"\nERROR";
     navigator.clipboard.writeText(text);
     $("copyStatus").textContent="Table copy ho gaya. Kahin bhi paste kar do.";
