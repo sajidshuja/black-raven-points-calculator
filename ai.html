@@ -56,25 +56,32 @@
   .customFields{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center;margin:12px 0}
   .customFields label{color:#ccc;font-size:14px}
   .customFields input[type=color]{width:52px;height:38px;border:1px solid #444;border-radius:8px;background:#222;vertical-align:middle}
-  #slotPreviewCanvas{width:100%;max-width:760px;height:auto;border:1px solid #333;border-radius:10px}
+  #slotPreviewCanvas,#ptPreviewCanvas{width:100%;max-width:760px;height:auto;border:1px solid #333;border-radius:10px}
   @media(max-width:640px){td input.team{width:96px} table{font-size:12px}}
 </style>
 </head>
 <body>
 <h1>BLACK RAVEN ESPORTS</h1>
 <h2>AI Points Calculator — BGMI Scrims</h2>
-<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v5</p>
+<p class="note" id="versionMarker">Version: 22 Dec 2026 · Slotlist + PT v6</p>
 <p class="note">Kya banana hai, pehle wo chuno. Saaf original screenshot best rahega, WhatsApp compressed photo mein galti zyada hogi.</p>
 
 <div class="box center" id="homeBox">
 <h2>Kya Banana Hai?</h2>
 <div class="homeOptions">
 <button class="homeOption" id="homeSlotlistBtn">Slotlist Banana Hai<small>Photo se slotlist banao, verify karo, theme chuno aur image download karo</small></button>
-<button class="homeOption" id="homePtBtn">PT (Points Table) Banana Hai<small>Slotlist verify karke result + lobby photo se points table banao</small></button>
+<button class="homeOption" id="homePtBtn">PT (Points Table) Banana Hai<small>Verified slotlist ho to wahi chalegi — sirf result + lobby photo se points table banao</small></button>
 </div>
 </div>
 <div class="center" id="backHomeRow" style="display:none">
 <button class="smallBtn" id="backHomeBtn">← Home — Dusra Option Chuno</button>
+</div>
+
+<div class="box center" id="carryBox" style="display:none">
+<h2>✓ Verified Slotlist Ready Hai</h2>
+<p class="note" id="carryText" style="font-size:16px"></p>
+<p class="note">PT isi verified slotlist par banega — dobara slotlist photo daalne ki zaroorat nahi hai. Sirf neeche Result + Lobby photo daalo.</p>
+<button class="smallBtn" id="changeSlotlistBtn">Slotlist Badlo — Dusra Match Hai</button>
 </div>
 
 <div class="box" id="slotSection" style="display:none"><h2>1. Slotlist <span class="count" id="slotCount">(0 photo)</span></h2>
@@ -114,8 +121,8 @@
 </div>
 
 <div class="box" id="themeBox" style="display:none">
-<h2>Slotlist Theme Chuno</h2>
-<p class="note">Theme par click karo — neeche final preview waisa hi dikhega jaisi download image banegi. Har theme mein neeche right corner mein ERROR rahega.</p>
+<h2 id="themeTitle">Slotlist Theme Chuno</h2>
+<p class="note" id="themeNote">Theme par click karo — neeche final preview waisa hi dikhega jaisi download image banegi. Har theme mein neeche right corner mein ERROR rahega. PT bhi isi theme mein banega.</p>
 <div class="themeGrid" id="themeGrid"></div>
 <div id="customThemeBox" style="display:none">
 <p class="note"><b>Custom Theme</b> — apne colour chuno, chaaho to apni background photo bhi lagao.</p>
@@ -128,12 +135,14 @@
 </div>
 <p class="note" id="customContrastNote"></p>
 </div>
+<div id="slotThemeExtras">
 <div class="center">
 <canvas id="slotPreviewCanvas" width="1080" height="600"></canvas>
 </div>
 <div class="center">
 <button id="slotDownloadBtn">Download Slotlist</button>
 <p id="slotDownloadStatus" class="note"></p>
+</div>
 </div>
 </div>
 
@@ -176,6 +185,7 @@
 <div class="orgName" id="ptOrgName"></div>
 <div class="eventHeading" id="ptEventHeading"></div>
 </div>
+<div class="center"><canvas id="ptPreviewCanvas" width="1080" height="600"></canvas></div>
 <table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
 <tbody id="tableBody"></tbody></table>
 <div class="errorSignature">ERROR</div>
@@ -936,22 +946,40 @@ function ptFileName(eventHeading){
 /* Download PT image canvas par khud render hoti hai — koi bahari library
    nahi, load fail ho to button nahi tootega. Peeli flag row image mein bhi
    flag ke saath aati hai, aur sabse neeche right corner mein ERROR. */
-function drawPointsTable(ctx,rows,orgName,eventHeading){
+function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
+  /* PT bhi usi theme mein banta hai jisme slotlist bani hai (Sajid,
+     22 Dec) — wahi background rang/photo, text, accent, headline,
+     neeche right corner mein ERROR. Theme na mile to Black Raven. */
+  theme=theme||{bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"};
   const W=1080,pad=44;
   const org=String(orgName||"").trim(),event=String(eventHeading||"").trim();
   const headH=(org?34:0)+(event?56:0)+((org||event)?26:10);
   const rowH=46,headerH=50,footerH=54;
   const H=pad+headH+headerH+rows.length*rowH+footerH;
-  ctx.fillStyle="#000000";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);
+  if(bgImage){
+    const scale=Math.max(W/bgImage.width,H/bgImage.height);
+    const dw=bgImage.width*scale,dh=bgImage.height*scale;
+    ctx.drawImage(bgImage,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.fillStyle="rgba(0,0,0,0.62)";ctx.fillRect(0,0,W,H);
+  }
+  const effBg=bgImage?"#111111":theme.bg;
+  const textCol=readableOn(theme.text,effBg,4.5);
+  const mutedCol=readableOn(theme.muted||theme.text,effBg,4.5);
+  const accentCol=readableOn(theme.accent,effBg,3);
+  const headerCol=readableOn(theme.headerText||"#000000",accentCol,4.5);
+  const lightBg=contrastRatio("#000000",effBg)>contrastRatio("#ffffff",effBg);
+  const flagBg=lightBg?"#ffe1a8":"#3a2400";
+  const flagText=readableOn("#ffb347",flagBg,4.5);
   ctx.textAlign="center";ctx.textBaseline="middle";
   let y=pad;
   if(org){
-    ctx.fillStyle="#bbbbbb";ctx.font="bold 24px Arial, sans-serif";
+    ctx.fillStyle=mutedCol;ctx.font="bold 24px Arial, sans-serif";
     ctx.fillText(org.toUpperCase().split("").join("\u200a"),W/2,y+15);y+=34;
   }
   if(event){
     let size=42;
-    ctx.fillStyle="#ffd400";
+    ctx.fillStyle=accentCol;
     do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
     while(ctx.measureText(event).width>W-pad*2&&size>=20);
     ctx.fillText(event,W/2,y+26);y+=56;
@@ -966,8 +994,8 @@ function drawPointsTable(ctx,rows,orgName,eventHeading){
     {label:"Finish Pts",x:pad+794,w:110,align:"center"},
     {label:"Total",x:pad+904,w:88,align:"center"}
   ];
-  ctx.fillStyle="#ffd400";ctx.fillRect(pad,y,W-pad*2,headerH);
-  ctx.fillStyle="#000000";ctx.font="bold 21px Arial, sans-serif";
+  ctx.fillStyle=accentCol;ctx.fillRect(pad,y,W-pad*2,headerH);
+  ctx.fillStyle=headerCol;ctx.font="bold 19px Arial, sans-serif";
   for(const c of cols){
     ctx.textAlign=c.align==="left"?"left":"center";
     ctx.fillText(c.label,c.align==="left"?c.x+12:c.x+c.w/2,y+headerH/2);
@@ -975,28 +1003,27 @@ function drawPointsTable(ctx,rows,orgName,eventHeading){
   y+=headerH;
   rows.forEach((t,i)=>{
     const flagged=t.rank===null||(t.flags&&t.flags.length);
-    if(flagged){ctx.fillStyle="#3a2400";ctx.fillRect(pad,y,W-pad*2,rowH);}
-    ctx.strokeStyle="#333333";ctx.beginPath();
-    ctx.moveTo(pad,y+rowH);ctx.lineTo(W-pad,y+rowH);ctx.stroke();
-    ctx.fillStyle="#ffffff";ctx.font="23px Arial, sans-serif";
-    const cy=y+rowH/2;
+    ctx.fillStyle=flagged?flagBg:theme.row;
+    ctx.fillRect(pad,y,W-pad*2,rowH-3);
+    const cy=y+(rowH-3)/2;
     let name=cleanTeamName(t.name||"",t.tag);
+    ctx.font="23px Arial, sans-serif";
     while(name.length>3&&ctx.measureText(name).width>cols[1].w-70)name=name.slice(0,-1);
-    if(name!==cleanTeamName(t.name||"",t.tag))name=name.trim()+"…";
-    const vals=[String(i+1),name+(flagged?"  ⚠":""),t.rank==null?"?":"#"+t.rank,
+    if(name!==cleanTeamName(t.name||"",t.tag))name=name.trim()+"\u2026";
+    const vals=[String(i+1),name+(flagged?"  \u26a0":""),t.rank==null?"?":"#"+t.rank,
       String(t.finishes==null?0:t.finishes),String(t.placementPts||0),
       String(t.finishPts||0),String(t.total||0)];
     vals.forEach((v,ci)=>{
       const c=cols[ci];
       ctx.textAlign=c.align==="left"?"left":"center";
       ctx.font=(ci===6?"bold ":"")+"23px Arial, sans-serif";
-      if(ci===1&&flagged)ctx.fillStyle="#ffb347";else ctx.fillStyle="#ffffff";
+      ctx.fillStyle=(ci===1&&flagged)?flagText:textCol;
       ctx.fillText(v,c.align==="left"?c.x+12:c.x+c.w/2,cy);
     });
     y+=rowH;
   });
   /* ERROR signature — sabse neeche right corner, table se alag */
-  ctx.textAlign="right";ctx.fillStyle="#888888";
+  ctx.textAlign="right";ctx.fillStyle=mutedCol;
   ctx.font="bold 22px Arial, sans-serif";
   ctx.fillText("E R R O R",W-pad,y+30);
   return{width:W,height:H};
@@ -1149,6 +1176,11 @@ let lastPointsRows=[];
 let currentMode=null; /* "slotlist" | "pt" | null=home */
 let selectedThemeId="black-raven";
 let customBgImage=null;
+/* Verified slotlist carry-over (Sajid, 22 Dec): ek baar slotlist ban/
+   verify ho gayi to PT banate waqt dobara slotlist nahi banegi. Verified
+   list + headline/sub-headline + theme yahan save rehta hai; PT flow
+   seedha yahi istemal karega, sirf Result + Lobby photo mangega. */
+let savedVerified=null;
 const $=id=>document.getElementById(id);
 const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 
@@ -1179,23 +1211,71 @@ function renderFiles(sec){
 }
 function updateGate(){
   updateSlotlistSteps();
-  const missing=["slot","result","lobby"].filter(s=>!uploads[s].length);
+  updateCarryBox();
+  /* Verified slotlist ho to slot photo dobara nahi chahiye — PT ke liye
+     sirf Result + Lobby baaki rehte hain */
+  const missing=(verifiedSlotTeams?["result","lobby"]:["slot","result","lobby"])
+    .filter(s=>!uploads[s].length);
   $("slotGenerateBtn").disabled=!uploads.slot.length;
   /* PT tab tak nahi banega jab tak slotlist Verified na ho */
   $("generateBtn").disabled=missing.length>0||!verifiedSlotTeams;
-  if(!uploads.slot.length)
+  if(verifiedSlotTeams){
+    $("status").textContent=missing.length
+      ?"✓ Verified slotlist ready hai ("+verifiedSlotTeams.length+" teams) — dobara slotlist nahi banani. Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai."
+      :"✓ Verified slotlist ready hai ("+verifiedSlotTeams.length+" teams) — dobara slotlist nahi banani. Result + Lobby bhi ready hain, Generate Result dabao.";
+  }
+  else if(!uploads.slot.length)
     $("status").textContent="Step 1: Pehle Slotlist photo daalo, slotlist generate karke Verified dabao.";
   else if(!slotlistDraft.length)
     $("status").textContent="Step 1: Slotlist Generate Karo dabao — pehle slotlist ki table check hogi, phir PT banega.";
-  else if(!verifiedSlotTeams)
-    $("status").textContent="Slotlist verify baaki hai — upar table check/theek karke Verified dabao. Bina verify kiye PT nahi banega.";
-  else if(missing.length)
-    $("status").textContent="✓ Slotlist Verified. Abhi "+missing.map(s=>labels[s]).join(" + ")+" photo baaki hai.";
   else
-    $("status").textContent="✓ Slotlist Verified, teeno section ready hain. Generate Result dabao.";
+    $("status").textContent="Slotlist verify baaki hai — upar table check/theek karke Verified dabao. Bina verify kiye PT nahi banega.";
+}
+function saveVerifiedState(){
+  if(!verifiedSlotTeams){savedVerified=null;return;}
+  const h=headingValues();
+  savedVerified={
+    teams:verifiedSlotTeams.map(t=>({...t})),
+    org:h.org,event:h.event,themeId:selectedThemeId,
+    custom:{bg:$("customBg").value,text:$("customText").value,accent:$("customAccent").value},
+    bgImage:customBgImage
+  };
+}
+function restoreVerifiedState(){
+  if(!savedVerified)return;
+  verifiedSlotTeams=savedVerified.teams.map(t=>({...t}));
+  slotlistDraft=savedVerified.teams.map(t=>({...t}));
+  $("orgNameInput").value=savedVerified.org||"";
+  $("eventHeadingInput").value=savedVerified.event||"";
+  selectedThemeId=savedVerified.themeId||"black-raven";
+  if(savedVerified.custom){
+    $("customBg").value=savedVerified.custom.bg;
+    $("customText").value=savedVerified.custom.text;
+    $("customAccent").value=savedVerified.custom.accent;
+  }
+  customBgImage=savedVerified.bgImage||null;
+  $("customThemeBox").style.display=selectedThemeId==="custom"?"block":"none";
+  $("customBgRemoveBtn").style.display=customBgImage?"inline-block":"none";
+  renderHeadings();renderThemeCards();
+}
+function updateCarryBox(){
+  const show=currentMode==="pt"&&!!verifiedSlotTeams;
+  $("carryBox").style.display=show?"block":"none";
+  if(show){
+    const h=headingValues();
+    const themeName=(SLOT_THEMES.find(t=>t.id===selectedThemeId)||{name:"Custom"}).name;
+    $("carryText").textContent=verifiedSlotTeams.length+" teams ki verified slotlist istemal hogi"+
+      (h.event?" — "+h.event:"")+(h.org?" ("+h.org+")":"")+
+      ". Theme: "+themeName+" — PT bhi isi theme mein banega.";
+    /* PT mein slotlist dobara nahi dikhegi/mangegi */
+    $("slotSection").style.display="none";
+  }else if(currentMode){
+    $("slotSection").style.display="block";
+  }
 }
 function resetSlotlistVerification(clearDraft){
   verifiedSlotTeams=null;
+  savedVerified=null;
   if(clearDraft){
     slotlistDraft=[];
     $("slotVerifyBox").style.display="none";
@@ -1209,6 +1289,9 @@ updateGate();
 
 function showMode(mode){
   currentMode=mode;
+  /* Slotlist flow mein verify hui list PT mein waisi ki waisi aayegi —
+     headline, theme, andar ka tag sab ke saath */
+  if(mode==="pt"&&savedVerified&&!verifiedSlotTeams)restoreVerifiedState();
   $("homeBox").style.display=mode?"none":"block";
   $("backHomeRow").style.display=mode?"block":"none";
   $("slotSection").style.display=mode?"block":"none";
@@ -1238,8 +1321,17 @@ function updateSlotlistSteps(){
   const verified=!!verifiedSlotTeams;
   const showHeading=verified||(currentMode==="pt"&&slotlistDraft.length>0);
   $("headingBox").style.display=showHeading?"block":"none";
-  $("themeBox").style.display=(currentMode==="slotlist"&&verified)?"block":"none";
+  /* Theme dono flow mein wahi ek hai: slotlist jis theme mein bani,
+     PT bhi usi mein banega. Seedha PT se shuru karo to theme yahin
+     chun sakte ho, PT purane look mein kabhi nahi banega. */
+  $("themeBox").style.display=(currentMode&&verified)?"block":"none";
+  $("themeTitle").textContent=currentMode==="pt"?"Theme — PT Bhi Isi Mein Banega":"Slotlist Theme Chuno";
+  $("themeNote").textContent=currentMode==="pt"
+    ?"Ye wahi theme hai jo slotlist ke liye chuna tha — PT preview aur Download PT dono isi theme mein banenge. Badalna ho to yahin badal do. Har theme mein neeche right corner mein ERROR rahega."
+    :"Theme par click karo — neeche final preview waisa hi dikhega jaisi download image banegi. Har theme mein neeche right corner mein ERROR rahega. PT bhi isi theme mein banega.";
+  $("slotThemeExtras").style.display=currentMode==="slotlist"?"block":"none";
   if(currentMode==="slotlist"&&verified)renderSlotPreview();
+  if(currentMode==="pt"&&verified&&lastPointsRows.length)renderPtPreview();
 }
 function currentTheme(){
   if(selectedThemeId==="custom"){
@@ -1274,7 +1366,8 @@ function renderThemeCards(){
     btn.onclick=()=>{
       selectedThemeId=t.id;
       $("customThemeBox").style.display=t.id==="custom"?"block":"none";
-      renderThemeCards();renderSlotPreview();
+      renderThemeCards();renderSlotPreview();renderPtPreview();
+      saveVerifiedState();updateCarryBox();
     };
     grid.appendChild(btn);
   }
@@ -1292,7 +1385,8 @@ function renderSlotPreview(){
   $(id).addEventListener("input",()=>{
     selectedThemeId="custom";
     $("customThemeBox").style.display="block";
-    renderThemeCards();renderSlotPreview();
+    renderThemeCards();renderSlotPreview();renderPtPreview();
+    saveVerifiedState();updateCarryBox();
   });
 });
 $("customBgPhoto").addEventListener("change",async e=>{
@@ -1302,7 +1396,8 @@ $("customBgPhoto").addEventListener("change",async e=>{
     selectedThemeId="custom";
     $("customThemeBox").style.display="block";
     $("customBgRemoveBtn").style.display="inline-block";
-    renderThemeCards();renderSlotPreview();
+    renderThemeCards();renderSlotPreview();renderPtPreview();
+    saveVerifiedState();updateCarryBox();
   }catch(err){
     $("slotDownloadStatus").textContent="Background photo load nahi hui — dusri photo try karo.";
   }
@@ -1311,7 +1406,8 @@ $("customBgPhoto").addEventListener("change",async e=>{
 $("customBgRemoveBtn").onclick=()=>{
   customBgImage=null;
   $("customBgRemoveBtn").style.display="none";
-  renderSlotPreview();
+  renderSlotPreview();renderPtPreview();
+  saveVerifiedState();updateCarryBox();
 };
 $("slotDownloadBtn").onclick=()=>{
   if(currentMode!=="slotlist"||!verifiedSlotTeams){
@@ -1362,10 +1458,38 @@ function renderHeadings(){
   $("ptOrgName").textContent=h.org;
   $("ptEventHeading").textContent=h.event;
 }
-$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();});
-$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();});
+$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();saveVerifiedState();updateCarryBox();});
+$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();saveVerifiedState();updateCarryBox();});
 renderHeadings();
 
+/* PT preview bhi usi theme mein jo slotlist ke liye chuna tha */
+function renderPtPreview(){
+  if(!lastPointsRows.length)return;
+  const h=headingValues();
+  const canvas=$("ptPreviewCanvas");
+  const probe=document.createElement("canvas").getContext("2d");
+  const size=drawPointsTable(probe,lastPointsRows,h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null);
+  canvas.width=size.width;canvas.height=size.height;
+  drawPointsTable(canvas.getContext("2d"),lastPointsRows,h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null);
+}
+/* Dusra match ho to purani verified list saaf karke nayi slotlist banao */
+$("changeSlotlistBtn").onclick=()=>{
+  verifiedSlotTeams=null;savedVerified=null;
+  slotlistDraft=[];reviewTeams=[];lastPointsRows=[];
+  uploads.slot=[];
+  renderFiles("slot");
+  $("slotVerifyBox").style.display="none";
+  $("slotVerifyBody").innerHTML="";
+  $("orgNameInput").value="";$("eventHeadingInput").value="";
+  renderHeadings();
+  $("reviewBox").style.display="none";
+  $("resultBox").style.display="none";
+  $("slotStatus").textContent="Purani verified slotlist saaf ho gayi. Nayi slotlist photo daal kar generate + verify karo.";
+  updateGate();
+  $("slotSection").scrollIntoView({behavior:"smooth"});
+};
 function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
 async function prep(file,mode){
   const img=await loadImage(file);
@@ -1544,7 +1668,7 @@ function renderSlotlistDraft(){
       }
       /* Table badli to purani verification khatam — dobara Verified dabao */
       if(verifiedSlotTeams){
-        verifiedSlotTeams=null;
+        verifiedSlotTeams=null;savedVerified=null;
         $("slotVerifyStatus").textContent="Table badal gayi hai — dobara check karke Verified dabao. Tab tak aage nahi badhega.";
       }
       renderSlotlistDraft();
@@ -1552,7 +1676,7 @@ function renderSlotlistDraft(){
     });
     tr.querySelector(".removeBtn").onclick=()=>{
       slotlistDraft.splice(i,1);
-      if(verifiedSlotTeams)verifiedSlotTeams=null;
+      if(verifiedSlotTeams){verifiedSlotTeams=null;savedVerified=null;}
       renderSlotlistDraft();
       $("slotVerifyStatus").textContent="Team delete ho gayi — table phir check karke Verified dabao.";
       updateGate();
@@ -1562,7 +1686,7 @@ function renderSlotlistDraft(){
 }
 $("slotAddTeamBtn").onclick=()=>{
   slotlistDraft.push({slot:slotlistDraft.length?Math.max(...slotlistDraft.map(t=>t.slot||0))+1:1,tag:"",name:"",truncated:false,inferred:false});
-  if(verifiedSlotTeams)verifiedSlotTeams=null;
+  if(verifiedSlotTeams){verifiedSlotTeams=null;savedVerified=null;}
   renderSlotlistDraft();
   $("slotVerifyStatus").textContent="Nayi team add ho gayi — slot aur team naam likh kar Verified dabao (tag ki zaroorat nahi).";
   updateGate();
@@ -1577,21 +1701,24 @@ $("slotVerifiedBtn").onclick=()=>{
     if(!t.name)problems.push("slot "+(t.slot||"?")+" ka team naam khali hai");
   }
   if(problems.length){
-    verifiedSlotTeams=null;
+    verifiedSlotTeams=null;savedVerified=null;
     $("slotVerifyStatus").textContent="✕ Verified nahi hua: "+[...new Set(problems)].join("; ")+". Table theek karke phir Verified dabao.";
     updateGate();return;
   }
   /* tag andar matching ke liye rakha hai, user ko dikhta/add nahi karna;
      tag khali ho tab bhi Verified hoga */
   verifiedSlotTeams=slotlistDraft.map(t=>({...t,name:cleanTeamName(t.name,t.tag),tag:t.tag||""})).sort((a,b)=>a.slot-b.slot);
+  /* Verified list save kar lo — PT mein yahi chalegi, dobara slotlist
+     nahi banegi. Headline/theme badle to save update hota rahega. */
+  saveVerifiedState();
   $("slotVerifyStatus").textContent=currentMode==="slotlist"
     ?"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. Ab neeche headline/sub-headline bharo, theme chuno aur slotlist download karo."
-    :"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega. Ab result + lobby photo daal kar Generate Result dabao.";
+    :"✓ Verified — "+verifiedSlotTeams.length+" teams ki slotlist pakki. PT isi list par banega, dobara slotlist nahi banani. Ab result + lobby photo daal kar Generate Result dabao.";
   updateGate();
   if(currentMode==="slotlist")$("headingBox").scrollIntoView({behavior:"smooth"});
 };
 $("slotNotVerifiedBtn").onclick=()=>{
-  verifiedSlotTeams=null;
+  verifiedSlotTeams=null;savedVerified=null;
   $("slotVerifyStatus").textContent="✕ Not Verified — table mein galat slot/naam theek karo, team add/delete bhi kar sakte ho. Theek ho jaye to Verified dabao. Tab tak aage nahi badhega.";
   updateGate();
   const first=$("slotVerifyBody").querySelector("input");
@@ -1654,6 +1781,7 @@ $("pointsBtn").onclick=()=>{
     const check=t.rank===null?"⚠ rank ?":(t.flags&&t.flags.length?"⚠ check":"");
     return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
   }).join("");
+  renderPtPreview();
   $("resultBox").style.display="block";
   $("resultBox").scrollIntoView({behavior:"smooth"});
   $("copyBtn").onclick=()=>{
@@ -1677,9 +1805,11 @@ $("downloadBtn").onclick=()=>{
   const canvas=document.createElement("canvas");
   /* pehle size naapo, phir canvas usi size ka banao aur dobara render karo */
   const probe=canvas.getContext("2d");
-  const size=drawPointsTable(probe,lastPointsRows,h.org,h.event);
+  const size=drawPointsTable(probe,lastPointsRows,h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null);
   canvas.width=size.width;canvas.height=size.height;
-  drawPointsTable(canvas.getContext("2d"),lastPointsRows,h.org,h.event);
+  drawPointsTable(canvas.getContext("2d"),lastPointsRows,h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null);
   const fileName=ptFileName(h.event);
   const done=()=>{
     const flagged=lastPointsRows.filter(t=>t.rank===null||(t.flags&&t.flags.length)).length;
