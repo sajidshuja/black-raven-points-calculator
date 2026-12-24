@@ -226,6 +226,21 @@ window.paddlePredict=async(canvas)=>{
     .btnPrimary,.verifiedBtn,.notVerifiedBtn{width:100%;margin:6px 0}
     .homeOption{min-height:0;padding:22px 18px}
   }
+
+  /* ===== v12 distinct mode screens ===== */
+  #modeBanner{text-align:center;margin:18px 0 2px}
+  #modeBanner h2{font-size:26px;letter-spacing:2.5px;text-transform:uppercase;margin:0;font-weight:850}
+  #modeBanner h2 span{color:var(--gold)}
+  #modeBanner p{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  .ptChoiceGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+  .ptChoice{text-align:left;background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;padding:18px;color:var(--text);width:100%}
+  .ptChoice b{font-size:15.5px;display:block}
+  .ptChoice small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:6px}
+  .ptChoice.selected{border-color:var(--gold);background:rgba(245,197,24,.05)}
+  #manualTeamsInput{width:100%;box-sizing:border-box;min-height:170px;background:#0b0d11;color:var(--text);
+    border:1px solid var(--line);border-radius:12px;padding:14px;font-family:inherit;font-size:14.5px;line-height:1.7;resize:vertical}
+  #manualTeamsInput:focus{outline:none;border-color:var(--gold)}
+  @media(max-width:640px){.ptChoiceGrid{grid-template-columns:1fr}#modeBanner h2{font-size:21px}}
 </style>
 </head>
 <body>
@@ -235,7 +250,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Professional slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 24 Dec 2026 · Slotlist + Points Table v11</p>
+<p id="versionMarker">Version: 24 Dec 2026 · Slotlist + Points Table v12</p>
 <div class="goldRule"></div>
 </header>
 
@@ -249,6 +264,8 @@ window.paddlePredict=async(canvas)=>{
 <div class="center" id="backHomeRow" style="display:none">
 <button class="smallBtn" id="backHomeBtn">&larr; Back to Home</button>
 </div>
+
+<div id="modeBanner" style="display:none"><h2 id="modeTitle"></h2><p id="modeSubtitle"></p></div>
 
 <div class="box" id="homeBox">
 <h2>What do you want to create?</h2>
@@ -280,6 +297,30 @@ window.paddlePredict=async(canvas)=>{
 <div class="box summaryCard" id="reviewSummary" style="display:none">
 <div class="summaryMain"><span class="summaryCheck">&#10003;</span><div><b>Result Reviewed</b><p class="note" id="reviewSummaryText"></p></div></div>
 <button class="smallBtn" id="editReviewBtn">Edit</button>
+</div>
+
+<div class="box" id="ptTeamBox" style="display:none">
+<span class="stepTag">Points Table · Step 1 of 4</span>
+<h2>Team List Needed</h2>
+<p class="note">The points table needs the match team list first. Add it here — you stay in the Points Table flow, then move straight to the lobby screenshots.</p>
+<div class="ptChoiceGrid">
+<button class="ptChoice selected" id="ptChoiceUpload" aria-pressed="true"><b>Upload Slot List Screenshot</b><small>We read the teams from your screenshot. You review and verify them here.</small></button>
+<button class="ptChoice" id="ptChoiceManual" aria-pressed="false"><b>Paste / Type Teams</b><small>One team per line: slot number, then team name. Fastest if you already have the list as text.</small></button>
+</div>
+<div id="ptUploadPanel">
+<div class="uploadZone"><p class="uploadTitle">Slot list screenshot</p><p class="note">Original image recommended. You can add more than one.</p><input type="file" id="ptSlotInput" accept="image/*" multiple></div>
+<div id="ptSlotList"></div>
+<div class="center"><button class="btnPrimary" id="ptSlotGenerateBtn" disabled>Read Teams From Screenshot</button>
+<p id="ptSlotStatus" class="note"></p></div>
+<div id="ptVerifyMount"></div>
+</div>
+<div id="ptManualPanel" style="display:none">
+<label class="note" for="manualTeamsInput" style="display:block;font-weight:600;color:var(--text)">Teams — one per line</label>
+<textarea id="manualTeamsInput" placeholder="1 Team Name&#10;2 Another Team&#10;3 Third Team"></textarea>
+<p class="note">Slot number first, then the team name. Tags like [ABC] and @usernames are removed automatically.</p>
+<div class="center"><button class="btnPrimary" id="manualUseBtn">Use This List</button>
+<p id="manualStatus" class="note"></p></div>
+</div>
 </div>
 
 <div class="box" id="slotSection" style="display:none">
@@ -1662,12 +1703,28 @@ function renderFiles(sec){
 }
 function updateStepBar(){
   const bar=$("stepBar");
-  if(!currentMode){bar.style.display="none";return;}
+  if(!currentMode){bar.style.display="none";$("modeBanner").style.display="none";return;}
   bar.style.display="flex";
-  const done=[!!verifiedSlotTeams,!!confirmedLobbyBoxes,lastPointsRows.length>0,lastPointsRows.length>0];
-  const active=!verifiedSlotTeams?1:!confirmedLobbyBoxes?2:lastPointsRows.length?4:3;
+  const pt=currentMode==="pt";
+  $("modeBanner").style.display="block";
+  $("modeTitle").innerHTML=pt?'Points <span>Table</span>':'Slot <span>List</span>';
+  $("modeSubtitle").textContent=pt
+    ?"Lobby screenshots, result screenshots, then your points table."
+    :"Upload, verify, pick a theme and download your slot list image.";
+  const labels=pt?["Team List","Lobby Check","Result","Points Table"]
+                 :["Upload","Verify","Theme","Download"];
+  let done,active;
+  if(pt){
+    done=[!!verifiedSlotTeams,!!confirmedLobbyBoxes,lastPointsRows.length>0,lastPointsRows.length>0];
+    active=!verifiedSlotTeams?1:!confirmedLobbyBoxes?2:lastPointsRows.length?4:3;
+  }else{
+    const final=!!verifiedSlotTeams;
+    done=[final||slotlistDraft.length>0,final,final,false];
+    active=final?4:(slotlistDraft.length?2:1);
+  }
   for(let i=1;i<=4;i++){
     const el=$("stepItem"+i);
+    el.innerHTML="<b>Step "+i+"</b>"+labels[i-1];
     el.className="stepItem"+(done[i-1]&&i!==active?" done":i===active?" active":"");
   }
 }
@@ -1681,7 +1738,7 @@ let flowOverride=null;
 function derivedStage(){
   if(!currentMode)return "home";
   if(currentMode==="slotlist")return verifiedSlotTeams?"slotFinal":"slot";
-  if(!verifiedSlotTeams)return "slot";
+  if(!verifiedSlotTeams)return "ptTeams";
   if(!confirmedLobbyBoxes)return "lobby";
   if(lastPointsRows.length)return "final";
   if(reviewTeams.length)return "review";
@@ -1690,7 +1747,7 @@ function derivedStage(){
 function currentStage(){
   const d=derivedStage();
   if(!flowOverride)return d;
-  const order=["slot","lobby","result","review","final"];
+  const order=["ptTeams","lobby","result","review","final"];
   if(currentMode==="pt"&&order.indexOf(flowOverride)>=0&&order.indexOf(flowOverride)<=order.indexOf(d))return flowOverride;
   if(currentMode==="slotlist"&&flowOverride==="slot"&&d==="slotFinal")return "slot";
   flowOverride=null;return d;
@@ -1701,6 +1758,11 @@ function renderFlow(){
   show("homeBox",stage==="home");
   show("backHomeRow",stage!=="home");
   show("slotSection",stage==="slot");
+  show("ptTeamBox",stage==="ptTeams");
+  /* verify table lives in the active flow: slot list screen, or inside PT panel */
+  const vb=$("slotVerifyBox");
+  if(currentMode==="pt"&&vb.parentElement!==$("ptVerifyMount"))$("ptVerifyMount").appendChild(vb);
+  if(currentMode==="slotlist"&&vb.parentElement!==$("slotSection"))$("slotSection").appendChild(vb);
   show("lobbySection",stage==="lobby");
   show("resultSection",stage==="result");
   show("placementSection",stage==="result"||stage==="review");
@@ -1711,7 +1773,7 @@ function renderFlow(){
   show("resultBox",stage==="final");
   /* completed-step summaries */
   const pt=currentMode==="pt";
-  show("carryBox",pt&&!!verifiedSlotTeams&&stage!=="slot");
+  show("carryBox",pt&&!!verifiedSlotTeams&&stage!=="ptTeams");
   show("slotSummary",currentMode==="slotlist"&&!!verifiedSlotTeams&&stage==="slotFinal","flex");
   show("lobbySummary",pt&&!!confirmedLobbyBoxes&&["result","review","final"].includes(stage),"flex");
   show("reviewSummary",pt&&reviewTeams.length>0&&stage==="final","flex");
@@ -1751,7 +1813,9 @@ function updateGate(){
         :"Slot list verified and lobby confirmed — ready to generate.";
   }
   else if(!uploads.slot.length)
-    $("status").textContent="Step 1: Upload the slot list screenshot, generate and verify.";
+    $("status").textContent=currentMode==="pt"
+      ?"Add the team list above to unlock the lobby step."
+      :"Step 1: Upload the slot list screenshot, generate and verify.";
   else if(!slotlistDraft.length)
     $("status").textContent="Step 1: Generate the slot list and verify the teams.";
   else
@@ -1989,7 +2053,7 @@ $("changeSlotlistBtn").onclick=()=>{
   $("slotStatus").textContent="Previous slot list cleared. Upload a new slot list screenshot to generate and verify.";
   flowOverride=null;
   updateGate();
-  $("slotSection").scrollIntoView({behavior:"smooth"});
+  $(currentMode==="pt"?"ptTeamBox":"slotSection").scrollIntoView({behavior:"smooth"});
 };
 function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file);});}
 async function prep(file,mode){
@@ -2247,33 +2311,35 @@ $("generateBtn").onclick=async()=>{
 };
 
 /* ===== Step 1: slotlist generate + verify ===== */
-$("slotGenerateBtn").onclick=async()=>{
+async function generateSlotlistFromPhotos(btn,statusId){
   if(!uploads.slot.length)return;
-  const btn=$("slotGenerateBtn");btn.disabled=true;
+  btn.disabled=true;
   resetSlotlistVerification(true);
   try{
     let slotTeams=[];
     for(let i=0;i<uploads.slot.length;i++){
-      $("slotStatus").textContent="Reading slot list image "+(i+1)+" of "+uploads.slot.length+"…";
+      $(statusId).textContent="Reading slot list image "+(i+1)+" of "+uploads.slot.length+"…";
       const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
       slotTeams=slotTeams.concat(parseSlotlist(r.words));
     }
     const seen={};
     slotlistDraft=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
     if(!slotlistDraft.length){
-      $("slotStatus").textContent="No teams found. Try the original slot list screenshot.";
+      $(statusId).textContent="No teams found. Try the original slot list screenshot.";
       updateGate();return;
     }
     renderSlotlistDraft();
     $("slotVerifyBox").style.display="block";
-    $("slotStatus").textContent=slotlistDraft.length+" teams found. Review the table below.";
+    $(statusId).textContent=slotlistDraft.length+" teams found. Review the table below.";
     $("slotVerifyStatus").textContent="Verify when the table is correct.";
     $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
   }catch(e){
-    $("slotStatus").textContent="Could not read the slot list image. Check your connection and try again.";
+    $(statusId).textContent="Could not read the slot list image. Check your connection and try again.";
   }
   updateGate();
-};
+}
+$("slotGenerateBtn").onclick=()=>generateSlotlistFromPhotos($("slotGenerateBtn"),"slotStatus");
+$("ptSlotGenerateBtn").onclick=()=>generateSlotlistFromPhotos($("ptSlotGenerateBtn"),"ptSlotStatus");
 function renderSlotlistDraft(){
   const body=$("slotVerifyBody");body.innerHTML="";
   slotlistDraft.forEach((t,i)=>{
@@ -2318,6 +2384,64 @@ function renderSlotlistDraft(){
     body.appendChild(tr);
   });
 }
+
+/* ===== v12 PT team-list panel ===== */
+function setPtChoice(manual){
+  $("ptChoiceUpload").classList.toggle("selected",!manual);
+  $("ptChoiceManual").classList.toggle("selected",manual);
+  $("ptChoiceUpload").setAttribute("aria-pressed",String(!manual));
+  $("ptChoiceManual").setAttribute("aria-pressed",String(manual));
+  $("ptUploadPanel").style.display=manual?"none":"block";
+  $("ptManualPanel").style.display=manual?"block":"none";
+}
+$("ptChoiceUpload").onclick=()=>setPtChoice(false);
+$("ptChoiceManual").onclick=()=>setPtChoice(true);
+$("ptSlotInput").addEventListener("change",e=>{
+  for(const f of e.target.files)uploads.slot.push(f);
+  e.target.value="";
+  renderFiles("slot");
+  const list=$("ptSlotList");list.innerHTML="";
+  uploads.slot.forEach((f,i)=>{
+    const div=document.createElement("div");div.className="fileItem";
+    div.innerHTML="<span>"+(i+1)+". "+esc(f.name)+'</span><button class="removeBtn">Remove</button>';
+    div.querySelector(".removeBtn").onclick=()=>{
+      uploads.slot.splice(i,1);renderFiles("slot");
+      $("ptSlotInput").dispatchEvent(new Event("change"));
+      resetSlotlistVerification(true);updateGate();
+    };
+    list.appendChild(div);
+  });
+  $("ptSlotGenerateBtn").disabled=!uploads.slot.length;
+  resetSlotlistVerification(true);
+  $("ptSlotStatus").textContent=uploads.slot.length?"Screenshot added — read the teams, then verify below.":"";
+  updateGate();
+});
+$("manualUseBtn").onclick=()=>{
+  const lines=$("manualTeamsInput").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const teams=[],seen={},problems=[];
+  for(const line of lines){
+    const m=line.match(/^(?:slot\s*)?(\d{1,2})\s*[.):,\-]?\s+(.+)$/i);
+    if(!m){problems.push('"'+line+'" — start the line with the slot number');continue;}
+    const slot=+m[1],name=cleanTeamName(m[2],"");
+    if(slot<1||slot>30){problems.push("slot "+slot+" is out of range (1–30)");continue;}
+    if(seen[slot]){problems.push("slot "+slot+" is used twice");continue;}
+    if(!name){problems.push("team name is empty for slot "+slot);continue;}
+    seen[slot]=1;teams.push({slot,tag:"",name,truncated:false,inferred:false});
+  }
+  if(problems.length||!teams.length){
+    $("manualStatus").textContent=teams.length||problems.length
+      ?"Could not use this list: "+[...new Set(problems)].join("; ")+". Fix and try again."
+      :"Paste at least one team, one per line.";
+    return;
+  }
+  slotlistDraft=teams.sort((a,b)=>a.slot-b.slot);
+  verifiedSlotTeams=slotlistDraft.map(t=>({...t}));
+  saveVerifiedState();
+  $("manualStatus").textContent="";
+  flowOverride=null;
+  updateGate();
+  $("lobbySection").scrollIntoView({behavior:"smooth"});
+};
 $("slotAddTeamBtn").onclick=()=>{
   slotlistDraft.push({slot:slotlistDraft.length?Math.max(...slotlistDraft.map(t=>t.slot||0))+1:1,tag:"",name:"",truncated:false,inferred:false});
   if(verifiedSlotTeams){verifiedSlotTeams=null;savedVerified=null;}
@@ -2432,7 +2556,7 @@ $("pointsBtn").onclick=()=>{
     $("copyStatus").textContent="Table copied to clipboard.";
   };
 };
-$("editSlotlistBtn").onclick=()=>{flowOverride="slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";renderFlow();$("slotSection").scrollIntoView({behavior:"smooth"});};
+$("editSlotlistBtn").onclick=()=>{flowOverride=currentMode==="pt"?"ptTeams":"slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";if(currentMode==="pt")setPtChoice(false);renderFlow();$(currentMode==="pt"?"ptTeamBox":"slotSection").scrollIntoView({behavior:"smooth"});};
 $("editSlotlistBtn2").onclick=()=>{flowOverride="slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";renderFlow();$("slotSection").scrollIntoView({behavior:"smooth"});};
 $("editLobbyBtn").onclick=()=>{flowOverride="lobby";renderFlow();$("lobbySection").scrollIntoView({behavior:"smooth"});};
 $("editReviewBtn").onclick=()=>{flowOverride="review";renderFlow();$("reviewBox").scrollIntoView({behavior:"smooth"});};
