@@ -186,15 +186,56 @@ window.paddlePredict=async(canvas)=>{
     table{font-size:12.5px}
     .stepItem{font-size:10.5px;padding:8px 2px}
   }
+
+  /* ===== v11 professional polish ===== */
+  body{padding:0 18px 56px}
+  header{padding:34px 0 10px}
+  .brandLogo{mix-blend-mode:screen;display:block;width:min(340px,78vw);height:auto;margin:0 auto 4px;filter:drop-shadow(0 10px 26px rgba(0,0,0,.55))}
+  .brandMark{letter-spacing:8px;color:var(--gold)}
+  h1{font-size:38px;letter-spacing:4px}
+  .box{border-radius:18px;padding:26px;margin:16px 0}
+  .box h2{font-size:18px}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .btnPrimary,.verifiedBtn{min-height:48px;padding:13px 30px;border-radius:12px;box-shadow:0 8px 22px rgba(245,197,24,.16)}
+  .verifiedBtn{box-shadow:0 8px 22px rgba(47,191,113,.16)}
+  .btnGhost,.smallBtn,.notVerifiedBtn{min-height:44px;border-radius:11px}
+  .uploadZone{border-radius:14px;padding:22px 16px;background:rgba(255,255,255,.02)}
+  .uploadTitle{font-size:15px;font-weight:750;margin:0 0 2px}
+  .summaryCard{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-color:#1f4d33;background:linear-gradient(180deg,#101a14,#0d120f)}
+  .summaryMain{display:flex;align-items:center;gap:14px;min-width:0}
+  .summaryMain b{font-size:15px;letter-spacing:.3px}
+  .summaryMain .note{margin:2px 0 0}
+  .summaryCheck{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:rgba(47,191,113,.14);color:#7fd6a8;border:1px solid #1f4d33;font-weight:900}
+  .summaryActions{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+  .carryCard{padding:18px 20px}
+  .pointsGrid{display:grid;grid-template-columns:repeat(9,1fr);gap:10px;margin-top:16px}
+  .pointsCell{display:flex;flex-direction:column;align-items:center;gap:7px;background:#0b0d11;border:1px solid var(--line);border-radius:13px;padding:13px 6px}
+  .pointsCell.finishCell{border-color:#4a3f10;background:rgba(245,197,24,.05)}
+  .pointsRank{font-size:12px;font-weight:800;letter-spacing:1.2px;color:var(--gold);text-transform:uppercase}
+  .pointsCell input{width:52px;background:transparent;color:var(--text);border:none;border-bottom:1px solid var(--line);padding:3px;text-align:center;font-family:inherit;font-size:19px;font-weight:800}
+  .pointsCell input:focus{outline:none;border-bottom-color:var(--gold)}
+  .pointsUnit{font-size:11px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+  .stepItem{border-radius:13px;padding:11px 4px}
+  .homeOption{min-height:132px}
+  footer{margin-top:34px}
+  @media(max-width:760px){.pointsGrid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:640px){
+    body{padding:0 12px 44px} header{padding-top:26px} h1{font-size:29px}
+    .box{padding:20px 15px;border-radius:16px}
+    .summaryCard{align-items:flex-start}
+    .btnPrimary,.verifiedBtn,.notVerifiedBtn{width:100%;margin:6px 0}
+    .homeOption{min-height:0;padding:22px 18px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-<div class="brandMark">Black Raven Esports</div>
+<img class="brandLogo" src="data:image/webp;base64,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" alt="BLACK RAVEN ESPORTS" width="640" height="239">
+<div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
-<p class="tagline">Slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 23 Dec 2026 · Slotlist + Points Table v10</p>
+<p class="tagline">Professional slot lists and points tables from match screenshots.</p>
+<p id="versionMarker">Version: 24 Dec 2026 · Slotlist + Points Table v11</p>
 <div class="goldRule"></div>
 </header>
 
@@ -222,15 +263,30 @@ window.paddlePredict=async(canvas)=>{
 <span class="stepTag">Step 1 Complete</span>
 <h2>Verified Slot List Ready</h2>
 <p class="note" id="carryText" style="font-size:15px"></p>
-<p class="note">The points table will use this verified slot list. Upload lobby and result screenshots below.</p>
-<button class="smallBtn" id="changeSlotlistBtn">Change Slot List (New Match)</button>
+<p class="note">The points table uses this verified slot list — no need to create it again.</p>
+<div class="summaryActions"><button class="smallBtn" id="editSlotlistBtn">Edit Slot List</button><button class="smallBtn" id="changeSlotlistBtn">New Match</button></div>
+</div>
+
+<div class="box summaryCard" id="slotSummary" style="display:none">
+<div class="summaryMain"><span class="summaryCheck">&#10003;</span><div><b>Slot List Verified</b><p class="note" id="slotSummaryText"></p></div></div>
+<button class="smallBtn" id="editSlotlistBtn2">Edit</button>
+</div>
+
+<div class="box summaryCard" id="lobbySummary" style="display:none">
+<div class="summaryMain"><span class="summaryCheck">&#10003;</span><div><b>Lobby Confirmed</b><p class="note" id="lobbySummaryText"></p></div></div>
+<button class="smallBtn" id="editLobbyBtn">Edit</button>
+</div>
+
+<div class="box summaryCard" id="reviewSummary" style="display:none">
+<div class="summaryMain"><span class="summaryCheck">&#10003;</span><div><b>Result Reviewed</b><p class="note" id="reviewSummaryText"></p></div></div>
+<button class="smallBtn" id="editReviewBtn">Edit</button>
 </div>
 
 <div class="box" id="slotSection" style="display:none">
 <span class="stepTag">Step 1</span>
 <h2>Slot List <span class="count" id="slotCount">(0 images)</span></h2>
 <p class="note">Upload the slot list screenshot and generate. Review the teams, fix any errors, then verify.</p>
-<div class="uploadZone"><input type="file" id="slotInput" accept="image/*" multiple></div>
+<div class="uploadZone"><p class="uploadTitle">Slot list screenshot</p><p class="note">Original image recommended. You can add more than one.</p><input type="file" id="slotInput" accept="image/*" multiple></div>
 <div id="slotList"></div>
 <div class="center"><button class="btnPrimary" id="slotGenerateBtn" disabled>Generate Slot List</button>
 <p id="slotStatus" class="note"></p></div>
@@ -253,7 +309,62 @@ window.paddlePredict=async(canvas)=>{
 </div>
 </div></div>
 
+<div class="box" id="lobbySection" style="display:none">
+<span class="stepTag">Step 2</span>
+<h2>Lobby Screenshots <span class="count" id="lobbyCount">(0 images)</span></h2>
+<p class="note">Elimination points are never read from lobby screenshots — only player names and slots. Finishes come from the result screenshots only.</p>
+<p class="note">Enter the first slot number shown in each lobby image.</p>
+<div class="uploadZone"><p class="uploadTitle">Lobby screenshots</p><p class="note">Add every lobby page, then set the first slot shown in each image.</p><input type="file" id="lobbyInput" accept="image/*" multiple></div>
+<div id="lobbyList"></div>
+<div class="center"><button class="btnPrimary" id="lobbyCheckBtn" disabled>Check Lobby</button>
+<p class="note">Review every slot's players, then confirm. The points table unlocks after confirmation.</p></div>
+<div id="lobbyStatus"></div>
+<div id="lobbyCheckBox" style="display:none">
+<p class="note" style="font-size:15px;color:var(--text)"><b>Lobby Check</b> — players in every slot. Fix any name or slot, then confirm.</p>
+<div class="tableWrap"><table><thead><tr><th>Slot</th><th>Team</th><th>Players</th><th>Note</th></tr></thead>
+<tbody id="lobbyCheckBody"></tbody></table></div>
+<p class="note center" style="font-size:15px">Is this lobby correct?</p>
+<div class="center">
+<button class="verifiedBtn" id="lobbyConfirmBtn">&#10003; Confirm Lobby</button>
+<button class="notVerifiedBtn" id="lobbyNotConfirmBtn">&#10005; Lobby Is Wrong</button>
+<p id="lobbyConfirmStatus" class="note"></p>
+</div>
+</div></div>
+
+<div class="box" id="resultSection" style="display:none">
+<span class="stepTag">Step 3</span>
+<h2>Result Screenshots <span class="count" id="resultCount">(0 images)</span></h2>
+<p class="note">Upload every scroll page of the result panel — three ranks per image, so 18 teams need about 6 images.</p>
+<div class="uploadZone"><p class="uploadTitle">Result screenshots</p><p class="note">Add every scroll page so no rank is missed.</p><input type="file" id="resultInput" accept="image/*" multiple></div>
+<div id="resultList"></div></div>
+
+<div class="box" id="placementSection" style="display:none">
+<span class="stepTag">Scoring</span>
+<h2>Placement Points</h2>
+<p class="note">Standard BGMI scoring. Edit any value before building the points table.</p>
+<div class="pointsGrid" id="preset"></div>
+</div>
+
+<div class="box center" id="generateSection" style="display:none">
+<button class="btnPrimary" id="generateBtn" disabled>Generate Result</button>
+<p class="statusLine" id="status"></p>
+</div>
+
+<div class="box" id="reviewBox" style="display:none">
+<span class="stepTag">Step 4</span>
+<h2>Review</h2>
+<p class="note">Highlighted rows need attention. Rank, finishes and names are editable.</p>
+<div id="completeness"></div><div id="unmatched"></div>
+<div class="tableWrap"><table><thead><tr><th>Slot</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
+<tbody id="reviewBody"></tbody></table></div>
+<div class="center">
+<button class="smallBtn" id="addTeamBtn">+ Add Team</button>
+<button class="btnPrimary" id="pointsBtn">Build Points Table</button>
+</div>
+</div>
+
 <div class="box" id="headingBox" style="display:none">
+<span class="stepTag">Final Step</span>
 <h2>Headline</h2>
 <p class="note center">Optional. Leave blank to hide.</p>
 <div class="headingFields">
@@ -288,60 +399,6 @@ window.paddlePredict=async(canvas)=>{
 <p id="slotDownloadStatus" class="note"></p>
 </div>
 </div>
-</div>
-
-<div class="box" id="lobbySection" style="display:none">
-<span class="stepTag">Step 2</span>
-<h2>Lobby Screenshots <span class="count" id="lobbyCount">(0 images)</span></h2>
-<p class="note">Elimination points are never read from lobby screenshots — only player names and slots. Finishes come from the result screenshots only.</p>
-<p class="note">Enter the first slot number shown in each lobby image.</p>
-<div class="uploadZone"><input type="file" id="lobbyInput" accept="image/*" multiple></div>
-<div id="lobbyList"></div>
-<div class="center"><button class="btnPrimary" id="lobbyCheckBtn" disabled>Check Lobby</button>
-<p class="note">Review every slot's players, then confirm. The points table unlocks after confirmation.</p></div>
-<div id="lobbyStatus"></div>
-<div id="lobbyCheckBox" style="display:none">
-<p class="note" style="font-size:15px;color:var(--text)"><b>Lobby Check</b> — players in every slot. Fix any name or slot, then confirm.</p>
-<div class="tableWrap"><table><thead><tr><th>Slot</th><th>Team</th><th>Players</th><th>Note</th></tr></thead>
-<tbody id="lobbyCheckBody"></tbody></table></div>
-<p class="note center" style="font-size:15px">Is this lobby correct?</p>
-<div class="center">
-<button class="verifiedBtn" id="lobbyConfirmBtn">&#10003; Confirm Lobby</button>
-<button class="notVerifiedBtn" id="lobbyNotConfirmBtn">&#10005; Lobby Is Wrong</button>
-<p id="lobbyConfirmStatus" class="note"></p>
-</div>
-</div></div>
-
-<div class="box" id="resultSection" style="display:none">
-<span class="stepTag">Step 3</span>
-<h2>Result Screenshots <span class="count" id="resultCount">(0 images)</span></h2>
-<p class="note">Upload every scroll page of the result panel — three ranks per image, so 18 teams need about 6 images.</p>
-<div class="uploadZone"><input type="file" id="resultInput" accept="image/*" multiple></div>
-<div id="resultList"></div></div>
-
-<div class="box" id="placementSection" style="display:none">
-<h2>Placement Points</h2>
-<div class="preset" id="preset"></div>
-<p class="note center">Points per finish: <input type="number" class="finishInput" id="finishPts" value="1"></p>
-</div>
-
-<div class="box center" id="generateSection" style="display:none">
-<button class="btnPrimary" id="generateBtn" disabled>Generate Result</button>
-<p class="statusLine" id="status"></p>
-</div>
-
-<div class="box" id="reviewBox" style="display:none">
-<span class="stepTag">Step 4</span>
-<h2>Review</h2>
-<p class="note">Highlighted rows need attention. Rank, finishes and names are editable.</p>
-<div id="completeness"></div><div id="unmatched"></div>
-<div class="tableWrap"><table><thead><tr><th>Slot</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
-<tbody id="reviewBody"></tbody></table></div>
-<div class="center">
-<button class="smallBtn" id="addTeamBtn">+ Add Team</button>
-<button class="btnPrimary" id="pointsBtn">Build Points Table</button>
-</div>
-<details><summary>Recognised text (debug)</summary><pre id="rawText"></pre></details>
 </div>
 
 <div class="box" id="resultBox" style="display:none">
@@ -1563,8 +1620,9 @@ const $=id=>document.getElementById(id);
 const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 
 [10,6,5,4,3,2,1,1].forEach((p,i)=>{
-  $("preset").innerHTML+="#"+(i+1)+' <input type="number" class="pp" value="'+p+'"> ';
+  $("preset").innerHTML+='<label class="pointsCell"><span class="pointsRank">#'+(i+1)+'</span><input type="number" class="pp" min="0" value="'+p+'" aria-label="Placement points for rank '+(i+1)+'"><span class="pointsUnit">pts</span></label>';
 });
+$("preset").innerHTML+='<label class="pointsCell finishCell"><span class="pointsRank">Finish</span><input type="number" class="finishInput" id="finishPts" min="0" value="1" aria-label="Points per finish"><span class="pointsUnit">pt each</span></label>';
 ["slot","result","lobby"].forEach(sec=>{
   $(sec+"Input").addEventListener("change",e=>{
     for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f,firstSlot:""}:f);
@@ -1613,6 +1671,61 @@ function updateStepBar(){
     el.className="stepItem"+(done[i-1]&&i!==active?" done":i===active?" active":"");
   }
 }
+
+/* ===== v11 one-step-at-a-time flow =====
+   Only the current step is open. Completed steps collapse to a compact
+   summary with an Edit action; future steps stay hidden until unlocked.
+   Headline and theme appear only at the final stage, directly before
+   the points table / download. */
+let flowOverride=null;
+function derivedStage(){
+  if(!currentMode)return "home";
+  if(currentMode==="slotlist")return verifiedSlotTeams?"slotFinal":"slot";
+  if(!verifiedSlotTeams)return "slot";
+  if(!confirmedLobbyBoxes)return "lobby";
+  if(lastPointsRows.length)return "final";
+  if(reviewTeams.length)return "review";
+  return "result";
+}
+function currentStage(){
+  const d=derivedStage();
+  if(!flowOverride)return d;
+  const order=["slot","lobby","result","review","final"];
+  if(currentMode==="pt"&&order.indexOf(flowOverride)>=0&&order.indexOf(flowOverride)<=order.indexOf(d))return flowOverride;
+  if(currentMode==="slotlist"&&flowOverride==="slot"&&d==="slotFinal")return "slot";
+  flowOverride=null;return d;
+}
+function renderFlow(){
+  const stage=currentStage();
+  const show=(id,on,disp)=>{const el=$(id);if(el)el.style.display=on?(disp||"block"):"none";};
+  show("homeBox",stage==="home");
+  show("backHomeRow",stage!=="home");
+  show("slotSection",stage==="slot");
+  show("lobbySection",stage==="lobby");
+  show("resultSection",stage==="result");
+  show("placementSection",stage==="result"||stage==="review");
+  show("generateSection",stage==="result");
+  show("reviewBox",stage==="review");
+  show("headingBox",stage==="final"||stage==="slotFinal");
+  show("themeBox",stage==="final"||stage==="slotFinal");
+  show("resultBox",stage==="final");
+  /* completed-step summaries */
+  const pt=currentMode==="pt";
+  show("carryBox",pt&&!!verifiedSlotTeams&&stage!=="slot");
+  show("slotSummary",currentMode==="slotlist"&&!!verifiedSlotTeams&&stage==="slotFinal","flex");
+  show("lobbySummary",pt&&!!confirmedLobbyBoxes&&["result","review","final"].includes(stage),"flex");
+  show("reviewSummary",pt&&reviewTeams.length>0&&stage==="final","flex");
+  if(verifiedSlotTeams)$("slotSummaryText").textContent=verifiedSlotTeams.length+" teams confirmed.";
+  if(confirmedLobbyBoxes){
+    const players=confirmedLobbyBoxes.reduce((n,b)=>n+b.players.length,0);
+    $("lobbySummaryText").textContent=confirmedLobbyBoxes.length+" slots · "+players+" players confirmed.";
+  }
+  if(reviewTeams.length)$("reviewSummaryText").textContent=reviewTeams.length+" teams reviewed.";
+  const extras=$("slotThemeExtras");
+  if(extras)extras.style.display=currentMode==="slotlist"?"block":"none";
+  if(stage==="slotFinal")renderSlotPreview();
+  if(stage==="final")renderPtPreview();
+}
 function updateGate(){
   updateStepBar();
   /* Slotlist verified nahi rahi to lobby check/confirmation bhi
@@ -1643,6 +1756,7 @@ function updateGate(){
     $("status").textContent="Step 1: Generate the slot list and verify the teams.";
   else
     $("status").textContent="Verify the slot list above to continue.";
+  renderFlow();
 }
 function saveVerifiedState(){
   if(!verifiedSlotTeams){savedVerified=null;return;}
@@ -1673,17 +1787,12 @@ function restoreVerifiedState(){
 }
 function updateCarryBox(){
   const show=currentMode==="pt"&&!!verifiedSlotTeams;
-  $("carryBox").style.display=show?"block":"none";
   if(show){
     const h=headingValues();
     const themeName=(SLOT_THEMES.find(t=>t.id===selectedThemeId)||{name:"Custom"}).name;
     $("carryText").textContent="Using the verified slot list of "+verifiedSlotTeams.length+" teams"+
       (h.event?" — "+h.event:"")+(h.org?" ("+h.org+")":"")+
       ". Theme: "+themeName+" — the points table will use the same theme.";
-    /* PT mein slotlist dobara nahi dikhegi/mangegi */
-    $("slotSection").style.display="none";
-  }else if(currentMode){
-    $("slotSection").style.display="block";
   }
 }
 function resetSlotlistVerification(clearDraft){
@@ -1705,24 +1814,8 @@ updateGate();
 
 function showMode(mode){
   currentMode=mode;
-  /* Slotlist flow mein verify hui list PT mein waisi ki waisi aayegi —
-     headline, theme, andar ka tag sab ke saath */
+  flowOverride=null;
   if(mode==="pt"&&savedVerified&&!verifiedSlotTeams)restoreVerifiedState();
-  $("homeBox").style.display=mode?"none":"block";
-  $("backHomeRow").style.display=mode?"block":"none";
-  $("slotSection").style.display=mode?"block":"none";
-  const pt=mode==="pt";
-  $("resultSection").style.display=pt?"block":"none";
-  $("lobbySection").style.display=pt?"block":"none";
-  $("placementSection").style.display=pt?"block":"none";
-  $("generateSection").style.display=pt?"block":"none";
-  if(!pt){
-    $("reviewBox").style.display="none";
-    $("resultBox").style.display="none";
-  }else{
-    if(reviewTeams.length)$("reviewBox").style.display="block";
-    if(lastPointsRows.length)$("resultBox").style.display="block";
-  }
   updateGate();
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -1734,20 +1827,10 @@ $("backHomeBtn").onclick=()=>showMode(null);
    download nahi dikhega. PT flow mein heading purani jagah ki tarah
    slotlist table ke saath milti hai, theme box PT mein nahi aata. */
 function updateSlotlistSteps(){
-  const verified=!!verifiedSlotTeams;
-  const showHeading=verified||(currentMode==="pt"&&slotlistDraft.length>0);
-  $("headingBox").style.display=showHeading?"block":"none";
-  /* Theme dono flow mein wahi ek hai: slotlist jis theme mein bani,
-     PT bhi usi mein banega. Seedha PT se shuru karo to theme yahin
-     chun sakte ho, PT purane look mein kabhi nahi banega. */
-  $("themeBox").style.display=(currentMode&&verified)?"block":"none";
   $("themeTitle").textContent=currentMode==="pt"?"Theme — Same as Slot List":"Choose Theme";
   $("themeNote").textContent=currentMode==="pt"
     ?"The points table preview and download use this theme. Change it here if needed."
     :"The preview below matches the downloaded image. The points table will use the same theme.";
-  $("slotThemeExtras").style.display=currentMode==="slotlist"?"block":"none";
-  if(currentMode==="slotlist"&&verified)renderSlotPreview();
-  if(currentMode==="pt"&&verified&&lastPointsRows.length)renderPtPreview();
 }
 function currentTheme(){
   if(selectedThemeId==="custom"){
@@ -1904,6 +1987,7 @@ $("changeSlotlistBtn").onclick=()=>{
   $("reviewBox").style.display="none";
   $("resultBox").style.display="none";
   $("slotStatus").textContent="Previous slot list cleared. Upload a new slot list screenshot to generate and verify.";
+  flowOverride=null;
   updateGate();
   $("slotSection").scrollIntoView({behavior:"smooth"});
 };
@@ -1935,7 +2019,7 @@ async function ocr(file,mode,label){
   const p=await prep(file,mode);
   const result=await window.paddlePredict(p.canvas);
   const items=result.items||[];
-  $("rawText").textContent+="--- "+label+" ---\n"+items.map(i=>i.text).join("\n")+"\n";
+  if(window.console&&console.debug)console.debug("[OCR] "+label,items.map(i=>i.text));
   /* Paddle har line ek item deta hai; parser ko shabd + position chahiye,
      isliye line ko shabdon mein todo aur x aksharon ke hisaab se baanto. */
   const words=[];
@@ -2063,7 +2147,7 @@ $("lobbyCheckBtn").onclick=async()=>{
   const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
   if(blankLobby&&!confirm(blankLobby+" lobby image(s) have no first slot number.\n\nSlots will be estimated from player names, which can misplace teams. Enter the first slot for each image for an exact match.\n\nContinue anyway?"))return;
   const btn=$("lobbyCheckBtn");btn.disabled=true;
-  confirmedLobbyBoxes=null;
+  confirmedLobbyBoxes=null;reviewTeams=[];lastPointsRows=[];flowOverride=null;
   try{
     const slotTeams=verifiedSlotTeams.map(t=>({...t}));
     const read=await readLobbyPhotos(slotTeams);
@@ -2098,7 +2182,9 @@ $("lobbyConfirmBtn").onclick=()=>{
   confirmedLobbyBoxes=lobbyRowsToBoxes(lobbyCheckRows);
   const playerTotal=confirmedLobbyBoxes.reduce((n,b)=>n+b.players.length,0);
   $("lobbyConfirmStatus").textContent="Lobby confirmed — "+confirmedLobbyBoxes.length+" slots, "+playerTotal+" players. Upload the result screenshots and generate.";
+  reviewTeams=[];lastPointsRows=[];flowOverride=null;
   updateGate();
+  $("resultSection").scrollIntoView({behavior:"smooth"});
 };
 $("lobbyNotConfirmBtn").onclick=()=>{
   confirmedLobbyBoxes=null;
@@ -2149,10 +2235,10 @@ $("generateBtn").onclick=async()=>{
     if(comp.noRankTeams.length)warn+=comp.noRankTeams.length+" teams have no rank: "+comp.noRankTeams.join(", ")+".<br>";
     if(comp.unmatchedResult.length)warn+="Rank "+comp.unmatchedResult.join(", ")+" could not be matched to a slot — assign it manually below.<br>";
     $("completeness").innerHTML=warn?'<div class="warnBox"><p class="flag" style="font-size:14.5px;line-height:1.6">'+warn+"</p></div>":'<p class="okLine">All ranks found.</p>';
-    reviewTeams=synced.teams;
+    reviewTeams=synced.teams;lastPointsRows=[];flowOverride=null;
     renderReview(synced.unmatched.filter(u=>u.type!=="lobby"));
     $("status").textContent=reviewTeams.length+" teams ready. Review below, then build the points table.";
-    $("reviewBox").style.display="block";
+    updateGate();
     $("reviewBox").scrollIntoView({behavior:"smooth"});
   }catch(e){
     $("status").textContent="Could not read the images. Check your connection and try again.";
@@ -2165,7 +2251,6 @@ $("slotGenerateBtn").onclick=async()=>{
   if(!uploads.slot.length)return;
   const btn=$("slotGenerateBtn");btn.disabled=true;
   resetSlotlistVerification(true);
-  $("rawText").textContent="";
   try{
     let slotTeams=[];
     for(let i=0;i<uploads.slot.length;i++){
@@ -2263,8 +2348,10 @@ $("slotVerifiedBtn").onclick=()=>{
   $("slotVerifyStatus").textContent=currentMode==="slotlist"
     ?"Verified — "+verifiedSlotTeams.length+" teams confirmed. Add a headline, choose a theme and download."
     :"Verified — "+verifiedSlotTeams.length+" teams confirmed. Check and confirm the lobby, then generate from the result screenshots.";
+  flowOverride=null;
   updateGate();
   if(currentMode==="slotlist")$("headingBox").scrollIntoView({behavior:"smooth"});
+  else $("lobbySection").scrollIntoView({behavior:"smooth"});
 };
 $("slotNotVerifiedBtn").onclick=()=>{
   verifiedSlotTeams=null;savedVerified=null;
@@ -2330,10 +2417,9 @@ $("pointsBtn").onclick=()=>{
     const check=t.rank===null?"No rank":(t.flags&&t.flags.length?"Verify":"");
     return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
   }).join("");
-  renderPtPreview();
-  $("resultBox").style.display="block";
-  updateStepBar();
-  $("resultBox").scrollIntoView({behavior:"smooth"});
+  flowOverride=null;
+  updateGate();
+  $("headingBox").scrollIntoView({behavior:"smooth"});
   $("copyBtn").onclick=()=>{
     const flaggedRows=rows.filter(t=>t.rank===null||(t.flags&&t.flags.length));
     const h=headingValues();
@@ -2346,6 +2432,10 @@ $("pointsBtn").onclick=()=>{
     $("copyStatus").textContent="Table copied to clipboard.";
   };
 };
+$("editSlotlistBtn").onclick=()=>{flowOverride="slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";renderFlow();$("slotSection").scrollIntoView({behavior:"smooth"});};
+$("editSlotlistBtn2").onclick=()=>{flowOverride="slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";renderFlow();$("slotSection").scrollIntoView({behavior:"smooth"});};
+$("editLobbyBtn").onclick=()=>{flowOverride="lobby";renderFlow();$("lobbySection").scrollIntoView({behavior:"smooth"});};
+$("editReviewBtn").onclick=()=>{flowOverride="review";renderFlow();$("reviewBox").scrollIntoView({behavior:"smooth"});};
 $("downloadBtn").onclick=()=>{
   if(!lastPointsRows.length){
     $("copyStatus").textContent="Build the points table first.";
