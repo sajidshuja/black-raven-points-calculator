@@ -250,7 +250,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Professional slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v15</p>
+<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v16</p>
 <div class="goldRule"></div>
 </header>
 
@@ -274,6 +274,13 @@ window.paddlePredict=async(canvas)=>{
 <button class="homeOption" id="homeSlotlistBtn"><span class="optTitle">Slot <span>List</span></span><small>Upload a slot list screenshot, verify the teams, pick a theme and download the image.</small></button>
 <button class="homeOption" id="homePtBtn"><span class="optTitle">Points <span>Table</span></span><small>Build the points table from lobby and result screenshots. A verified slot list is reused automatically.</small></button>
 </div>
+</div>
+
+<div class="box" id="importBox" style="margin-top:16px">
+<h2>Open a Shared File</h2>
+<p class="note">Received a BLACK RAVEN share file from a previous match? Open it here and the slot list, points tables and top fraggers come back exactly as they were.</p>
+<div class="uploadZone"><p class="uploadTitle">Share file (.json)</p><input type="file" id="importInput" accept=".json,application/json"></div>
+<p class="note" id="importStatus"></p>
 </div>
 
 <div class="box carryCard" id="carryBox" style="display:none">
@@ -394,7 +401,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="box" id="reviewBox" style="display:none">
 <span class="stepTag">Step 4</span>
 <h2>Review</h2>
-<p class="note">Highlighted rows need attention. Rank, finishes and names are editable.</p>
+<p class="note">Highlighted rows need attention. Rank, finishes and names are editable. Warnings stay here only — once you build the points table, the final table and download are clean.</p>
 <div id="completeness"></div><div id="unmatched"></div>
 <div class="tableWrap"><table><thead><tr><th>Slot</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Note</th><th></th></tr></thead>
 <tbody id="reviewBody"></tbody></table></div>
@@ -451,14 +458,39 @@ window.paddlePredict=async(canvas)=>{
 <div class="center"><canvas id="ptPreviewCanvas" width="1080" height="600"></canvas></div>
 <div class="tableWrap"><table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
 <tbody id="tableBody"></tbody></table></div>
-<div class="topPlayers" id="topPlayersBox" style="display:none">
-<h3>Top 5 Players</h3>
-<p class="note">By individual finishes. Players tied at the cut-off are all shown with the same rank.</p>
-<div class="tableWrap"><table><thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Finishes</th></tr></thead>
-<tbody id="topPlayersBody"></tbody></table></div>
-</div>
 <div class="errorSignature">ERROR</div>
 <div class="center"><button class="btnPrimary" id="downloadBtn">Download Points Table</button><button class="btnGhost" id="copyBtn">Copy Table</button><p class="note" id="copyStatus"></p></div>
+</div>
+
+<div class="box" id="fraggerBox" style="display:none">
+<h2>Top 5 Fraggers</h2>
+<p class="note">By individual finishes. Players tied at the cut-off are all shown with the same rank. This is separate from the points table, with its own download.</p>
+<div class="center"><canvas id="fraggerPreviewCanvas" width="1080" height="600"></canvas></div>
+<div class="tableWrap"><table><thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Finishes</th></tr></thead>
+<tbody id="topPlayersBody"></tbody></table></div>
+<div class="errorSignature">ERROR</div>
+<div class="center"><button class="btnPrimary" id="fraggerDownloadBtn">Download Top 5 Fraggers</button><button class="btnGhost" id="fraggerCopyBtn">Copy Fraggers</button><p class="note" id="fraggerStatus"></p></div>
+</div>
+
+<div class="box" id="overallBox" style="display:none">
+<h2>Overall Points Table</h2>
+<p class="note" id="overallNote"></p>
+<div class="center"><canvas id="overallPreviewCanvas" width="1080" height="600"></canvas></div>
+<div class="tableWrap"><table><thead><tr><th>#</th><th>Team</th><th>Matches</th><th>WWCD</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th></tr></thead>
+<tbody id="overallBody"></tbody></table></div>
+<div class="errorSignature">ERROR</div>
+<div class="center"><button class="btnPrimary" id="overallDownloadBtn">Download Overall Table</button><button class="btnGhost" id="overallCopyBtn">Copy Overall</button><p class="note" id="overallStatus"></p></div>
+</div>
+
+<div class="box" id="matchActionsBox" style="display:none">
+<h2>More Matches</h2>
+<p class="note">Add another match with the same slot list — the overall table keeps adding up. Or save a share file: send it to anyone, and opening it here brings back the slot list, every match points table and the top fraggers.</p>
+<div class="center">
+<button class="btnPrimary" id="addMatchBtn">+ Add Another Match</button>
+<button class="btnGhost" id="exportBtn">Save Share File</button>
+</div>
+<div class="uploadZone" style="margin-top:14px"><p class="uploadTitle">Open a share file (.json)</p><input type="file" id="importInput2" accept=".json,application/json"></div>
+<p class="note" id="matchActionsStatus"></p>
 </div>
 
 <footer>Built by Sajid Shujaullah, Founder of BLACK RAVEN ESPORTS<br><a href="index.html">Simple Calculator</a></footer>
@@ -1254,7 +1286,9 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
   for(const rt of sorted){
     const scored=scoreAll(rt);
     const hit=scored[0],second=scored[1]||null;
-    if(hit&&(hit.strong||(hit.tagHits>=1&&hit.tagLen>=3&&(!second||second.tagHits===0)&&rt.players.length>=3)))
+    /* Akela player (jaise FadedYOko #18) kabhi khud se assign nahi hoga,
+       chahe naam lobby se pura mile — Sajid khud Add dabayega. */
+    if(hit&&rt.players.length>=2&&(hit.strong||(hit.tagHits>=1&&hit.tagLen>=3&&(!second||second.tagHits===0)&&rt.players.length>=3)))
       candidates.push({rt,hit,second});
     else if(hit)weak.push({rt,hit,second});
     else unmatched.push({type:"result",team:rt});
@@ -1289,21 +1323,17 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     if(usedSlots[c.hit.slot]){weak.push(c);continue;}
     assign(c);
   }
-  /* Rescue: jo result team pakke match se reh gayi, use bachi hui bina-rank
-     team se kamzor saboot par bhi jodo — flag ke saath. Rank ? chhodne se
-     behtar hai shak ke saath sahi team dikhe, Sajid check kar lega. */
+  /* v16 (Sajid): kamzor match khud se assign NAHI hoga. Jo result team
+     pakke saboot se match nahi hui (jaise slotlist mein na hone wali TB
+     #11, ya akela Faded player #18) wo Unmatched mein jayegi — Sajid
+     khud Add ya Remove dabayega. Tool apne aap kuch add nahi karega,
+     aur jo Sajid ne remove kiya wo wapas nahi aayega. */
   weak.sort((a,b)=>b.hit.score-a.hit.score);
   for(const c of weak){
-    if(usedSlots[c.hit.slot]){
-      const scored=scoreAll(c.rt).filter(x=>!usedSlots[x.slot]);
-      if(scored.length&&((scored[0].tagHits>=1&&scored[0].tagLen>=3)||scored[0].matched>=1)){
-        c.hit=scored[0];c.second=scored[1]||null;assign(c);continue;
-      }
-      unmatched.push({type:"result",team:c.rt});continue;
-    }
-    /* 2-letter tag ka ek coincidental hit (THIN player, TH tag) match nahi hai */
-    if((c.hit.tagHits>=1&&c.hit.tagLen>=3)||c.hit.matched>=1)assign(c);
-    else unmatched.push({type:"result",team:c.rt});
+    const sug=bySlot[c.hit.slot];
+    unmatched.push({type:"result",team:c.rt,
+      suggestedSlot:(sug&&!usedSlots[c.hit.slot])?c.hit.slot:null,
+      suggestedName:(sug&&!usedSlots[c.hit.slot])?cleanTeamName(sug.name,sug.tag):null});
   }
   /* Team match ho gayi par rank numeral gayab tha: gayab ranks aur aisi
      teams barabar hon to photo ke kram mein rank de do, flag ke saath. */
@@ -1321,10 +1351,17 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     });
   }
   for(const t of teams){
-    if(t.rank===null&&!t.resultPlayers)t.flags.push("No rank found — a result image may be missing, or this team did not play (no-show). Enter the rank, or leave as is for a no-show");
+    if(t.rank===null&&!t.resultPlayers){
+      if(!t.players||!t.players.length){
+        t.didNotJoin=true;
+        t.flags.push("Did not join — no players found in the lobby or result");
+      }else{
+        t.flags.push("Players were in the lobby but no result rank was found — a result image may be missing. Enter the rank, or leave as is");
+      }
+    }
     if(t.finishes===null){
       t.finishes=0;
-      t.flags.push("Team not found in the result — finishes set to 0, please verify");
+      if(!t.didNotJoin)t.flags.push("Team not found in the result — finishes set to 0, please verify");
     }
   }
   return{teams,unmatched};
@@ -1335,7 +1372,7 @@ function completenessReport(teams,resultTeams,unmatched){
   const missingRanks=[];
   for(let r=1;r<=maxRank;r++)if(!ranks.includes(r))missingRanks.push(r);
   return{maxRank,missingRanks,
-    noRankTeams:teams.filter(t=>t.rank===null).map(t=>t.name),
+    noRankTeams:teams.filter(t=>t.rank===null&&!t.didNotJoin).map(t=>t.name),
     unmatchedResult:unmatched.filter(u=>u.type==="result").map(u=>u.team.rank),
     flagged:teams.filter(t=>t.flags.length).length};
 }
@@ -1389,7 +1426,9 @@ function buildLobbyCheckRows(slotTeams,boxes){
   });
   for(const b of extra){
     const players=b.players.map(p=>p.ign);
-    const notes=["This box did not match any slot — set the correct slot number, or delete the players"];
+    const notes=[b.slot!==null&&b.slot!==undefined&&!bySlot[b.slot]
+      ?"This team is not in the slot list — it will not be added to the points table"
+      :"This box did not match any slot — set the correct slot number, or delete the players"];
     if(players.length<3)notes.push("Only "+players.length+" players found — verify names");
     rows.push({slot:(b.slot===undefined?null:b.slot),teamName:"",players,notes,
       flagged:true,extra:true,page:b.page});
@@ -1492,9 +1531,7 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
   const org=String(orgName||"").trim(),event=String(eventHeading||"").trim();
   const headH=(org?34:0)+(event?56:0)+((org||event)?26:10);
   const rowH=46,headerH=50,footerH=54;
-  const top=topPlayers(rows);
-  const topH=top.length?116+top.length*42:0;
-  const H=pad+headH+headerH+rows.length*rowH+topH+footerH;
+  const H=pad+headH+headerH+rows.length*rowH+footerH;
   ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);
   if(bgImage){
     const scale=Math.max(W/bgImage.width,H/bgImage.height);
@@ -1541,7 +1578,7 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
   }
   y+=headerH;
   rows.forEach((t,i)=>{
-    const flagged=t.rank===null||(t.flags&&t.flags.length);
+    const flagged=!t.didNotJoin&&t.flags&&t.flags.length;
     ctx.fillStyle=flagged?flagBg:theme.row;
     ctx.fillRect(pad,y,W-pad*2,rowH-3);
     const cy=y+(rowH-3)/2;
@@ -1549,7 +1586,7 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
     ctx.font="23px Arial, sans-serif";
     while(name.length>3&&ctx.measureText(name).width>cols[1].w-70)name=name.slice(0,-1);
     if(name!==cleanTeamName(t.name||"",t.tag))name=name.trim()+"\u2026";
-    const vals=[String(i+1),name+(flagged?"  \u26a0":""),t.rank==null?"?":"#"+t.rank,
+    const vals=[String(i+1),name+(flagged?"  \u26a0":""),t.rank==null?"\u2014":"#"+t.rank,
       String(t.finishes==null?0:t.finishes),String(t.placementPts||0),
       String(t.finishPts||0),String(t.total||0)];
     vals.forEach((v,ci)=>{
@@ -1561,38 +1598,160 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
     });
     y+=rowH;
   });
-  if(top.length){
-    y+=30;
-    ctx.textAlign="left";ctx.fillStyle=accentCol;
-    ctx.font="bold 26px Arial, sans-serif";
-    ctx.fillText("TOP 5 PLAYERS",pad,y+16);y+=42;
-    ctx.fillStyle=mutedCol;ctx.font="17px Arial, sans-serif";
-    ctx.fillText("By individual finishes — tied players at the cut-off are all shown.",pad,y+10);y+=34;
-    const tcols=[{x:pad,w:70,align:"center"},{x:pad+70,w:430,align:"left"},
-      {x:pad+500,w:340,align:"left"},{x:pad+840,w:152,align:"center"}];
-    top.forEach(p=>{
-      ctx.fillStyle=p.flagged?flagBg:theme.row;
-      ctx.fillRect(pad,y,W-pad*2,39);
-      const cy=y+19;
-      const vals=["#"+p.rank,p.ign+(p.flagged?"  \u26a0":""),p.team,String(p.finishes)];
-      vals.forEach((v,ci)=>{
-        const c=tcols[ci];
-        ctx.textAlign=c.align;
-        ctx.font=(ci===3?"bold ":"")+"21px Arial, sans-serif";
-        ctx.fillStyle=(ci===1&&p.flagged)?flagText:textCol;
-        let txt=v;
-        while(txt.length>3&&ctx.measureText(txt).width>c.w-24)txt=txt.slice(0,-1);
-        ctx.fillText(txt,c.align==="left"?c.x+12:c.x+c.w/2,cy);
-      });
-      y+=42;
-    });
-  }
   /* ERROR signature — sabse neeche right corner, table se alag */
   ctx.textAlign="right";ctx.fillStyle=mutedCol;
   ctx.font="bold 22px Arial, sans-serif";
   ctx.fillText("E R R O R",W-pad,y+30);
   return{width:W,height:H};
 }
+/* ===== v16: Top 5 Fraggers alag, apni download ke saath (Sajid) ===== */
+function drawFraggers(ctx,top,orgName,eventHeading,theme,bgImage){
+  theme=theme||{bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"};
+  const W=1080,pad=44;
+  const org=String(orgName||"").trim(),event=String(eventHeading||"").trim();
+  const headH=(org?34:0)+(event?56:0)+((org||event)?26:10);
+  const rowH=58,headerH=50,footerH=54;
+  const H=pad+headH+64+headerH+Math.max(1,top.length)*rowH+footerH;
+  ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);
+  if(bgImage){
+    const scale=Math.max(W/bgImage.width,H/bgImage.height);
+    const dw=bgImage.width*scale,dh=bgImage.height*scale;
+    ctx.drawImage(bgImage,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.fillStyle="rgba(0,0,0,0.62)";ctx.fillRect(0,0,W,H);
+  }
+  const effBg=bgImage?"#111111":theme.bg;
+  const textCol=readableOn(theme.text,effBg,4.5);
+  const mutedCol=readableOn(theme.muted||theme.text,effBg,4.5);
+  const accentCol=readableOn(theme.accent,effBg,3);
+  const headerCol=readableOn(theme.headerText||"#000000",accentCol,4.5);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  let y=pad;
+  if(org){ctx.fillStyle=mutedCol;ctx.font="bold 24px Arial, sans-serif";
+    ctx.fillText(org.toUpperCase().split("").join(" "),W/2,y+15);y+=34;}
+  if(event){let size=42;ctx.fillStyle=accentCol;
+    do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
+    while(ctx.measureText(event).width>W-pad*2&&size>=20);
+    ctx.fillText(event,W/2,y+26);y+=56;}
+  y+=(org||event)?26:10;
+  ctx.fillStyle=accentCol;ctx.font="bold 34px Arial, sans-serif";
+  ctx.fillText("TOP 5 FRAGGERS",W/2,y+20);y+=64;
+  const cols=[{label:"Rank",x:pad,w:110,align:"center"},
+    {label:"Player",x:pad+110,w:430,align:"left"},
+    {label:"Team",x:pad+540,w:300,align:"left"},
+    {label:"Finishes",x:pad+840,w:152,align:"center"}];
+  ctx.fillStyle=accentCol;ctx.fillRect(pad,y,W-pad*2,headerH);
+  ctx.fillStyle=headerCol;ctx.font="bold 19px Arial, sans-serif";
+  for(const c of cols){ctx.textAlign=c.align;
+    ctx.fillText(c.label,c.align==="left"?c.x+12:c.x+c.w/2,y+headerH/2);}
+  y+=headerH;
+  if(!top.length){
+    ctx.fillStyle=mutedCol;ctx.font="22px Arial, sans-serif";ctx.textAlign="center";
+    ctx.fillText("No player finishes yet",W/2,y+rowH/2);y+=rowH;
+  }
+  top.forEach(p=>{
+    ctx.fillStyle=theme.row;ctx.fillRect(pad,y,W-pad*2,rowH-3);
+    const cy=y+(rowH-3)/2;
+    const vals=["#"+p.rank,p.ign,p.team,String(p.finishes)];
+    vals.forEach((v,ci)=>{
+      const c=cols[ci];ctx.textAlign=c.align;
+      ctx.font=(ci===3?"bold ":"")+"24px Arial, sans-serif";
+      ctx.fillStyle=textCol;
+      let txt=v;
+      while(txt.length>3&&ctx.measureText(txt).width>c.w-24)txt=txt.slice(0,-1);
+      ctx.fillText(txt,c.align==="left"?c.x+12:c.x+c.w/2,cy);
+    });
+    y+=rowH;
+  });
+  ctx.textAlign="right";ctx.fillStyle=mutedCol;
+  ctx.font="bold 22px Arial, sans-serif";
+  ctx.fillText("E R R O R",W-pad,y+30);
+  return{width:W,height:H};
+}
+/* ===== v16: multiple matches — overall table (Sajid) ===== */
+function overallRows(matches){
+  const byKey={};
+  for(const m of matches||[]){
+    for(const t of m.rows||[]){
+      const key=(t.slot==null?"":t.slot)+"|"+norm(cleanTeamName(t.name||"",t.tag));
+      if(!byKey[key])byKey[key]={slot:t.slot,name:cleanTeamName(t.name||"",t.tag),tag:t.tag||"",
+        matches:0,wwcd:0,finishes:0,placementPts:0,finishPts:0,total:0};
+      const o=byKey[key];
+      if(t.rank!==null&&t.rank!==undefined)o.matches++;
+      if(t.rank===1)o.wwcd++;
+      o.finishes+=t.finishes||0;
+      o.placementPts+=t.placementPts||0;
+      o.finishPts+=t.finishPts||0;
+      o.total+=t.total||0;
+    }
+  }
+  return Object.values(byKey).sort((a,b)=>b.total-a.total||b.wwcd-a.wwcd||
+    b.finishes-a.finishes||(a.slot||99)-(b.slot||99));
+}
+function drawOverall(ctx,rows,orgName,eventHeading,theme,bgImage,matchCount){
+  theme=theme||{bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"};
+  const W=1080,pad=44;
+  const org=String(orgName||"").trim();
+  const event=String(eventHeading||"").trim();
+  const headH=(org?34:0)+56+26;
+  const rowH=46,headerH=50,footerH=54;
+  const H=pad+headH+headerH+rows.length*rowH+footerH;
+  ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);
+  if(bgImage){
+    const scale=Math.max(W/bgImage.width,H/bgImage.height);
+    const dw=bgImage.width*scale,dh=bgImage.height*scale;
+    ctx.drawImage(bgImage,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.fillStyle="rgba(0,0,0,0.62)";ctx.fillRect(0,0,W,H);
+  }
+  const effBg=bgImage?"#111111":theme.bg;
+  const textCol=readableOn(theme.text,effBg,4.5);
+  const mutedCol=readableOn(theme.muted||theme.text,effBg,4.5);
+  const accentCol=readableOn(theme.accent,effBg,3);
+  const headerCol=readableOn(theme.headerText||"#000000",accentCol,4.5);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  let y=pad;
+  if(org){ctx.fillStyle=mutedCol;ctx.font="bold 24px Arial, sans-serif";
+    ctx.fillText(org.toUpperCase().split("").join(" "),W/2,y+15);y+=34;}
+  ctx.fillStyle=accentCol;
+  let title=(event?event+" — ":"")+"Overall Points Table"+(matchCount?" ("+matchCount+(matchCount===1?" match":" matches")+")":"");
+  let size=40;
+  do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
+  while(ctx.measureText(title).width>W-pad*2&&size>=20);
+  ctx.fillText(title,W/2,y+26);y+=56+26;
+  const cols=[{label:"#",x:pad,w:52,align:"center"},
+    {label:"Team",x:pad+52,w:330,align:"left"},
+    {label:"Matches",x:pad+382,w:104,align:"center"},
+    {label:"WWCD",x:pad+486,w:84,align:"center"},
+    {label:"Finishes",x:pad+570,w:110,align:"center"},
+    {label:"Placement Pts",x:pad+680,w:140,align:"center"},
+    {label:"Finish Pts",x:pad+820,w:100,align:"center"},
+    {label:"Total",x:pad+920,w:72,align:"center"}];
+  ctx.fillStyle=accentCol;ctx.fillRect(pad,y,W-pad*2,headerH);
+  ctx.fillStyle=headerCol;ctx.font="bold 18px Arial, sans-serif";
+  for(const c of cols){ctx.textAlign=c.align;
+    ctx.fillText(c.label,c.align==="left"?c.x+12:c.x+c.w/2,y+headerH/2);}
+  y+=headerH;
+  rows.forEach((t,i)=>{
+    ctx.fillStyle=theme.row;ctx.fillRect(pad,y,W-pad*2,rowH-3);
+    const cy=y+(rowH-3)/2;
+    let name=t.name;
+    ctx.font="23px Arial, sans-serif";
+    while(name.length>3&&ctx.measureText(name).width>cols[1].w-24)name=name.slice(0,-1);
+    const vals=[String(i+1),name,String(t.matches),String(t.wwcd),
+      String(t.finishes),String(t.placementPts),String(t.finishPts),String(t.total)];
+    vals.forEach((v,ci)=>{
+      const c=cols[ci];ctx.textAlign=c.align;
+      ctx.font=(ci===7?"bold ":"")+"23px Arial, sans-serif";
+      ctx.fillStyle=textCol;
+      ctx.fillText(v,c.align==="left"?c.x+12:c.x+c.w/2,cy);
+    });
+    y+=rowH;
+  });
+  ctx.textAlign="right";ctx.fillStyle=mutedCol;
+  ctx.font="bold 22px Arial, sans-serif";
+  ctx.fillText("E R R O R",W-pad,y+30);
+  return{width:W,height:H};
+}
+
 /* ===== Slotlist themes + download image (Sajid, 22 Dec) =====
    Theme mein sirf rang hain; ERROR har theme mein neeche right corner
    par rahega. Custom theme mein user apne rang / background photo de
@@ -1734,6 +1893,17 @@ let reviewTeams=[];
 let slotlistDraft=[];
 let verifiedSlotTeams=null;
 let lastPointsRows=[];
+/* v16 (Sajid ke 5 point): matches = har match ka final PT snapshot;
+   currentMatch = abhi wala match number; removedKeys = Sajid ne jo
+   team/rank remove kiya wo dobara khud se add nahi hoga. */
+let matches=[];
+let currentMatch=1;
+let removedKeys=new Set();
+function unmatchedKey(u){
+  const t=u.team||{};
+  return "result|"+(t.rank==null?"":t.rank)+"|"+(t.players||[]).map(p=>norm(p.ign)).sort().join(",");
+}
+function reviewKey(t){return "team|"+t.slot+"|"+norm(cleanTeamName(t.name||"",t.tag));}
 /* Home screen (Sajid, 22 Dec): pehle 2 option — Slotlist ya PT.
    Slotlist flow: photo -> verification page -> headline/sub-headline
    -> theme selection (+custom) -> slotlist download.
@@ -1846,6 +2016,7 @@ function renderFlow(){
   const stage=currentStage();
   const show=(id,on,disp)=>{const el=$(id);if(el)el.style.display=on?(disp||"block"):"none";};
   show("homeBox",stage==="home");
+  show("importBox",stage==="home");
   show("backHomeRow",stage!=="home");
   show("slotSection",stage==="slot");
   show("ptTeamBox",stage==="ptTeams");
@@ -1861,6 +2032,9 @@ function renderFlow(){
   show("headingBox",stage==="final"||stage==="slotFinal");
   show("themeBox",stage==="final"||stage==="slotFinal");
   show("resultBox",stage==="final");
+  show("fraggerBox",stage==="final");
+  show("overallBox",stage==="final"&&matches.length>0);
+  show("matchActionsBox",stage==="final");
   /* completed-step summaries */
   const pt=currentMode==="pt";
   show("carryBox",pt&&!!verifiedSlotTeams&&stage!=="ptTeams");
@@ -1876,7 +2050,7 @@ function renderFlow(){
   const extras=$("slotThemeExtras");
   if(extras)extras.style.display=currentMode==="slotlist"?"block":"none";
   if(stage==="slotFinal")renderSlotPreview();
-  if(stage==="final")renderPtPreview();
+  if(stage==="final"){renderPtPreview();renderFraggerPreview();renderOverallPreview();}
 }
 function updateGate(){
   updateStepBar();
@@ -2019,7 +2193,7 @@ function renderThemeCards(){
     btn.onclick=()=>{
       selectedThemeId=t.id;
       $("customThemeBox").style.display=t.id==="custom"?"block":"none";
-      renderThemeCards();renderSlotPreview();renderPtPreview();
+      renderThemeCards();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();
       saveVerifiedState();updateCarryBox();
     };
     grid.appendChild(btn);
@@ -2111,8 +2285,8 @@ function renderHeadings(){
   $("ptOrgName").textContent=h.org;
   $("ptEventHeading").textContent=h.event;
 }
-$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();saveVerifiedState();updateCarryBox();});
-$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();saveVerifiedState();updateCarryBox();});
+$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
+$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
 renderHeadings();
 
 /* PT preview bhi usi theme mein jo slotlist ke liye chuna tha */
@@ -2131,7 +2305,7 @@ function renderPtPreview(){
 $("changeSlotlistBtn").onclick=()=>{
   verifiedSlotTeams=null;savedVerified=null;
   resetLobbyCheck("");
-  slotlistDraft=[];reviewTeams=[];lastPointsRows=[];
+  slotlistDraft=[];reviewTeams=[];lastPointsRows=[];matches=[];currentMatch=1;removedKeys=new Set();
   uploads.slot=[];
   renderFiles("slot");
   $("slotVerifyBox").style.display="none";
@@ -2574,10 +2748,11 @@ $("generateBtn").onclick=async()=>{
     let warn="";
     if(comp.missingRanks.length)warn+="Missing result images for ranks "+comp.missingRanks.join(", ")+". Upload those scroll pages as well.<br>";
     if(comp.noRankTeams.length)warn+=comp.noRankTeams.length+" teams have no rank: "+comp.noRankTeams.join(", ")+".<br>";
-    if(comp.unmatchedResult.length)warn+="Rank "+comp.unmatchedResult.join(", ")+" could not be matched to a slot — assign it manually below.<br>";
+    if(comp.unmatchedResult.length)warn+="Rank "+comp.unmatchedResult.join(", ")+" is not in the slot list — add or remove it below. Nothing is added on its own.<br>";
     $("completeness").innerHTML=warn?'<div class="warnBox"><p class="flag" style="font-size:14.5px;line-height:1.6">'+warn+"</p></div>":'<p class="okLine">All ranks found.</p>';
-    reviewTeams=synced.teams;lastPointsRows=[];flowOverride=null;
-    renderReview(synced.unmatched.filter(u=>u.type!=="lobby"));
+    reviewTeams=synced.teams.filter(t=>!removedKeys.has(reviewKey(t)));
+    lastPointsRows=[];flowOverride=null;
+    renderReview(synced.unmatched.filter(u=>u.type==="result"&&!removedKeys.has(unmatchedKey(u))));
     $("status").textContent=reviewTeams.length+" teams ready. Review below, then build the points table.";
     updateGate();
     $("reviewBox").scrollIntoView({behavior:"smooth"});
@@ -2825,22 +3000,34 @@ $("slotNotVerifiedBtn").onclick=()=>{
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");}
 let lastUnmatched=[];
 function renderReview(unmatched){
-  lastUnmatched=unmatched||[];
+  lastUnmatched=(unmatched||[]).filter(u=>!removedKeys.has(unmatchedKey(u)));
+  /* v16 point 2: unmatched result team (slotlist mein nahi, jaise TB #11,
+     ya akela player #18) khud se PT mein nahi jayegi. Sajid khud
+     "Add to Points Table" ya "Remove" dabayega. Remove kiya to wo
+     hamesha ke liye gaya — tool dobara add nahi karega. */
   $("unmatched").innerHTML=lastUnmatched.length
-    ?'<p class="flag"><b>Unmatched</b></p>'+lastUnmatched.map((u,ui)=>u.type==="lobby"
-      ?'<p class="flag">Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+") did not match any team — check this box against the lobby image.</p>"
-      :'<p class="flag">Result rank '+(u.team.rank==null?"?":"#"+u.team.rank)+" could not be matched — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+
-       '<br>Assign to team: <select id="assignSel'+ui+'">'+
-       reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(cleanTeamName(t.name,t.tag))+"</option>").join("")+
-       '</select> <button class="smallBtn" onclick="assignUnmatched('+ui+')">Assign Rank</button></p>').join(""):"";
+    ?'<div class="warnBox"><p class="flag" style="font-size:15px"><b>Not in the slot list — your choice</b></p>'+
+     '<p class="note">These result teams did not match the slot list. They are <b>not</b> in the points table. Add one only if it belongs to a slot list team, or remove it.</p>'+
+     lastUnmatched.map((u,ui)=>{
+       const players=u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"—":p.finishes)+")").join(", ");
+       const sug=u.suggestedSlot
+         ?'This looks like <b>Slot '+u.suggestedSlot+" — "+esc(u.suggestedName||"")+'</b>. '
+         :"No slot list team matches these players. ";
+       const opts=reviewTeams.map((t,ti)=>'<option value="'+ti+'"'+(t.slot===u.suggestedSlot?" selected":"")+'>Slot '+t.slot+" — "+esc(cleanTeamName(t.name,t.tag))+"</option>").join("");
+       return '<p class="flag" style="font-size:14.5px;line-height:1.7">Result rank '+(u.team.rank==null?"—":"#"+u.team.rank)+
+         " — players: "+players+"<br>"+sug+
+         '<br>Add to team: <select id="assignSel'+ui+'">'+opts+'</select> '+
+         '<button class="smallBtn" onclick="assignUnmatched('+ui+')">Add to Points Table</button> '+
+         '<button class="smallBtn" onclick="removeUnmatched('+ui+')">Remove</button></p>';
+     }).join("")+"</div>":"";
   const body=$("reviewBody");body.innerHTML="";
   reviewTeams.forEach((t,i)=>{
     const tr=document.createElement("tr");
-    if(t.flags.length)tr.className="flagged";
+    if(t.flags.length&&!t.didNotJoin)tr.className="flagged";
     tr.innerHTML=
       '<td><input type="number" value="'+t.slot+'" data-f="slot"></td>'+
       '<td><input class="team" value="'+esc(cleanTeamName(t.name,t.tag))+'" data-f="name"></td>'+
-      '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="?" data-f="rank"></td>'+
+      '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="—" data-f="rank"></td>'+
       '<td><input type="number" value="'+t.finishes+'" data-f="finishes"></td>'+
       '<td class="flag">'+t.flags.map(esc).join("<br>")+
       (t.resultPlayers&&t.resultPlayers.length
@@ -2848,14 +3035,29 @@ function renderReview(unmatched){
           '<span class="playerFin">'+esc(p.ign)+' <input type="number" min="0" value="'+(p.finishes==null?"":p.finishes)+'" data-pf="'+pi+'" aria-label="Finishes for '+esc(p.ign)+'"></span>').join("")
           +" = <b>"+t.resultPlayers.reduce((s,p)=>s+(p.finishes||0),0)+"</b>"
         :(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)).join(", "):""))+'</td>'+
-      '<td><button class="removeBtn">✕</button></td>';
-    tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
+      '<td><button class="removeBtn" title="Remove this team">✕</button></td>';
+    tr.querySelectorAll("input[data-f]").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
       t[f]=(f==="name")?cleanTeamName(inp.value,t.tag):(inp.value===""?null:+inp.value);
-      if(f==="rank")t.flags=t.flags.filter(x=>!/No rank found|rank number could not be read|Rank estimated|Weak match/.test(x));
+      if(f==="rank"){
+        t.flags=t.flags.filter(x=>!/No rank found|rank number could not be read|Rank estimated|Weak match|Did not join|no result rank/.test(x));
+        if(t.rank!==null)t.didNotJoin=false;
+      }
       if(f==="finishes")t.flags=t.flags.filter(x=>!/Finishes|finishes/.test(x));
     });
-    tr.querySelector(".removeBtn").onclick=()=>{reviewTeams.splice(i,1);renderReview(lastUnmatched);};
+    tr.querySelectorAll("input[data-pf]").forEach(inp=>inp.onchange=()=>{
+      const p=t.resultPlayers[+inp.dataset.pf];
+      p.finishes=inp.value===""?null:+inp.value;
+      delete p.finConflict;p.finUncertain=false;
+      t.finishes=t.resultPlayers.reduce((s,x)=>s+(x.finishes||0),0);
+      t.flags=t.flags.filter(x=>!/Finishes|finishes/.test(x));
+      renderReview(lastUnmatched);
+    });
+    tr.querySelector(".removeBtn").onclick=()=>{
+      /* Remove matlab remove — dobara generate par bhi wapas nahi aayega */
+      removedKeys.add(reviewKey(t));
+      reviewTeams.splice(i,1);renderReview(lastUnmatched);
+    };
     body.appendChild(tr);
   });
 }
@@ -2865,8 +3067,14 @@ function assignUnmatched(ui){
   t.rank=u.team.rank;
   t.finishes=u.team.finishes!==null?u.team.finishes:u.team.partialFinishes;
   t.resultPlayers=u.team.players;
-  t.flags=t.flags.filter(x=>!/No rank found|Team not found in the result/.test(x));
-  t.flags.push("Rank assigned manually");
+  t.didNotJoin=false;
+  t.flags=t.flags.filter(x=>!/No rank found|Team not found in the result|Did not join|no result rank/.test(x));
+  lastUnmatched.splice(ui,1);
+  renderReview(lastUnmatched);
+}
+function removeUnmatched(ui){
+  const u=lastUnmatched[ui];if(!u)return;
+  removedKeys.add(unmatchedKey(u));
   lastUnmatched.splice(ui,1);
   renderReview(lastUnmatched);
 }
@@ -2874,85 +3082,228 @@ $("addTeamBtn").onclick=()=>{
   reviewTeams.push({slot:reviewTeams.length?Math.max(...reviewTeams.map(t=>t.slot))+1:1,tag:"",name:"",rank:null,finishes:0,players:[],flags:["Team added manually"]});
   renderReview(lastUnmatched);
 };
-$("pointsBtn").onclick=()=>{
-  const noRank=reviewTeams.filter(t=>t.rank===null);
-  if(noRank.length&&!confirm(noRank.length+" teams still have no rank: "+noRank.map(t=>t.name).join(", ")+"\n\nTheir placement points will be 0. Add the missing result images or enter the ranks manually.\n\nBuild the points table anyway?"))return;
-  reviewTeams.forEach(t=>{
-    if(t.resultPlayers&&t.resultPlayers.length){
-      const sum=t.resultPlayers.reduce((s,p)=>s+(p.finishes||0),0);
-      const msg="Player finishes total "+sum+" does not match team finishes "+t.finishes+" — please verify";
-      t.flags=t.flags.filter(x=>!/^Player finishes total/.test(x));
-      if(sum!==t.finishes)t.flags.push(msg);
-    }
-  });
-  const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
-  const rows=calcPoints(reviewTeams,placement,+$("finishPts").value||0);
-  lastPointsRows=rows;
-  renderHeadings();
-  $("tableBody").innerHTML=rows.map((t,i)=>{
-    const check=t.rank===null?"No rank":(t.flags&&t.flags.length?"Verify":"");
-    return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
-  }).join("");
+/* ===== v16 final stage: verified = clean, fraggers alag, overall,
+   add match, share file (Sajid ke 5 point) ===== */
+function cleanFinalRows(rows){
+  /* Point 1: Sajid ne verify kar diya to final PT/download mein koi
+     warning nahi. Flags sirf Review tak rehte hain. */
+  return rows.map(t=>({...t,flags:[],
+    resultPlayers:(t.resultPlayers||[]).map(p=>({...p,finUncertain:false,finConflict:undefined}))}));
+}
+function renderFinalTables(){
+  const rows=lastPointsRows;
+  $("tableBody").innerHTML=rows.map((t,i)=>
+    "<tr><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+
+    (t.rank==null?"—":"#"+t.rank)+"</td><td>"+t.finishes+"</td><td>"+t.placementPts+
+    "</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td>"+
+    (t.didNotJoin?"Did not join":"")+"</td></tr>").join("");
   const top=topPlayers(rows);
-  $("topPlayersBox").style.display=top.length?"block":"none";
   $("topPlayersBody").innerHTML=top.map(p=>
-    '<tr'+(p.flagged?' class="flagged"':"")+'><td>#'+p.rank+'</td><td>'+esc(p.ign)+(p.flagged?" ⚠":"")+'</td><td>'+esc(p.team)+'</td><td><b>'+p.finishes+'</b></td></tr>').join("");
-  flowOverride=null;
-  updateGate();
-  $("headingBox").scrollIntoView({behavior:"smooth"});
-  $("copyBtn").onclick=()=>{
-    const flaggedRows=rows.filter(t=>t.rank===null||(t.flags&&t.flags.length));
-    const h=headingValues();
-    const head=(h.org?h.org+"\n":"")+(h.event?h.event+"\n":"")+((h.org||h.event)?"":"BLACK RAVEN ESPORTS — Points Table\n");
-    const text=head+rows.map((t,i)=>
-      (i+1)+". "+cleanTeamName(t.name,t.tag)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" (no rank)":(t.flags&&t.flags.length?" (verify)":""))).join("\n")
-      +(flaggedRows.length?"\n"+flaggedRows.length+" rows need verification: "+flaggedRows.map(t=>cleanTeamName(t.name,t.tag)).join(", "):"")
-      +(top.length?"\n\nTop 5 Players (by individual finishes, ties at the cut-off all shown):\n"+
-        top.map(p=>"#"+p.rank+" "+p.ign+" ("+p.team+") — "+p.finishes+" finishes"+(p.flagged?" (verify)":"")).join("\n"):"")
-      +"\nERROR";
-    navigator.clipboard.writeText(text);
-    $("copyStatus").textContent="Table copied to clipboard.";
-  };
-};
-$("editSlotlistBtn").onclick=()=>{flowOverride=currentMode==="pt"?"ptTeams":"slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";if(currentMode==="pt")setPtChoice(false);renderFlow();$(currentMode==="pt"?"ptTeamBox":"slotSection").scrollIntoView({behavior:"smooth"});};
-$("editSlotlistBtn2").onclick=()=>{flowOverride="slot";$("slotVerifyBox").style.display=slotlistDraft.length?"block":"none";renderFlow();$("slotSection").scrollIntoView({behavior:"smooth"});};
-$("editLobbyBtn").onclick=()=>{flowOverride="lobby";renderFlow();$("lobbySection").scrollIntoView({behavior:"smooth"});};
-$("editReviewBtn").onclick=()=>{flowOverride="review";renderFlow();$("reviewBox").scrollIntoView({behavior:"smooth"});};
-$("downloadBtn").onclick=()=>{
-  if(!lastPointsRows.length){
-    $("copyStatus").textContent="Build the points table first.";
-    return;
-  }
-  const h=headingValues();
-  const canvas=document.createElement("canvas");
-  /* pehle size naapo, phir canvas usi size ka banao aur dobara render karo */
-  const probe=canvas.getContext("2d");
-  const size=drawPointsTable(probe,lastPointsRows,h.org,h.event,currentTheme(),
+    "<tr><td>#"+p.rank+"</td><td>"+esc(p.ign)+"</td><td>"+esc(p.team)+"</td><td><b>"+p.finishes+"</b></td></tr>").join("");
+  const overall=overallRows(matches);
+  $("overallNote").textContent=matches.length+" match"+(matches.length===1?"":"es")+
+    " combined — placement and finish points added across every match.";
+  $("overallBody").innerHTML=overall.map((t,i)=>
+    "<tr><td>"+(i+1)+"</td><td>"+esc(t.name)+"</td><td>"+t.matches+"</td><td>"+t.wwcd+
+    "</td><td>"+t.finishes+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+
+    "</td><td><b>"+t.total+"</b></td></tr>").join("");
+  return{top,overall};
+}
+function renderFraggerPreview(){
+  if(!lastPointsRows.length)return;
+  const h=headingValues(),canvas=$("fraggerPreviewCanvas");
+  const probe=document.createElement("canvas").getContext("2d");
+  const size=drawFraggers(probe,topPlayers(lastPointsRows),h.org,h.event,currentTheme(),
     selectedThemeId==="custom"?customBgImage:null);
   canvas.width=size.width;canvas.height=size.height;
-  drawPointsTable(canvas.getContext("2d"),lastPointsRows,h.org,h.event,currentTheme(),
+  drawFraggers(canvas.getContext("2d"),topPlayers(lastPointsRows),h.org,h.event,currentTheme(),
     selectedThemeId==="custom"?customBgImage:null);
-  const fileName=ptFileName(h.event);
-  const done=()=>{
-    const flagged=lastPointsRows.filter(t=>t.rank===null||(t.flags&&t.flags.length)).length;
-    $("copyStatus").textContent="Points table image downloaded ("+fileName+")"+(flagged?" — "+flagged+" highlighted rows need verification before sharing.":".");
-  };
+}
+function renderOverallPreview(){
+  if(!matches.length)return;
+  const h=headingValues(),canvas=$("overallPreviewCanvas");
+  const probe=document.createElement("canvas").getContext("2d");
+  const size=drawOverall(probe,overallRows(matches),h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null,matches.length);
+  canvas.width=size.width;canvas.height=size.height;
+  drawOverall(canvas.getContext("2d"),overallRows(matches),h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null,matches.length);
+}
+function downloadCanvas(drawFn,fileName,statusId,okText){
+  const canvas=document.createElement("canvas");
+  const probe=canvas.getContext("2d");
+  const size=drawFn(probe);
+  canvas.width=size.width;canvas.height=size.height;
+  drawFn(canvas.getContext("2d"));
+  const done=()=>{$(statusId).textContent=okText+" ("+fileName+").";};
   if(canvas.toBlob){
     canvas.toBlob(blob=>{
-      if(!blob){$("copyStatus").textContent="Download failed — please try again.";return;}
+      if(!blob){$(statusId).textContent="Download failed — please try again.";return;}
       const a=document.createElement("a");
       a.href=URL.createObjectURL(blob);a.download=fileName;
       document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-      done();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);done();
     },"image/png");
   }else{
     const a=document.createElement("a");
     a.href=canvas.toDataURL("image/png");a.download=fileName;
-    document.body.appendChild(a);a.click();a.remove();
-    done();
+    document.body.appendChild(a);a.click();a.remove();done();
   }
+}
+function saveCurrentMatch(){
+  const snapshot={
+    match:currentMatch,
+    rows:lastPointsRows.map(t=>({...t,
+      resultPlayers:(t.resultPlayers||[]).map(p=>({ign:p.ign,finishes:p.finishes}))})),
+    topFraggers:topPlayers(lastPointsRows)
+  };
+  const idx=matches.findIndex(m=>m.match===currentMatch);
+  if(idx>=0)matches[idx]=snapshot;else matches.push(snapshot);
+  matches.sort((a,b)=>a.match-b.match);
+}
+$("pointsBtn").onclick=()=>{
+  const noRank=reviewTeams.filter(t=>t.rank===null&&!t.didNotJoin);
+  if(noRank.length&&!confirm(noRank.length+" teams still have no rank: "+noRank.map(t=>t.name).join(", ")+"\n\nTheir placement points will be 0. Add the missing result images or enter the ranks manually.\n\nBuild the points table anyway?"))return;
+  const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
+  const rows=cleanFinalRows(calcPoints(reviewTeams,placement,+$("finishPts").value||0));
+  lastPointsRows=rows;
+  saveCurrentMatch();
+  renderHeadings();
+  renderFinalTables();
+  flowOverride=null;
+  updateGate();
+  $("headingBox").scrollIntoView({behavior:"smooth"});
 };
+$("copyBtn").onclick=()=>{
+  if(!lastPointsRows.length){$("copyStatus").textContent="Build the points table first.";return;}
+  const h=headingValues();
+  const head=(h.org?h.org+"\n":"")+(h.event?h.event+"\n":"")+((h.org||h.event)?"":"BLACK RAVEN ESPORTS — Points Table\n");
+  const text=head+lastPointsRows.map((t,i)=>
+    (i+1)+". "+cleanTeamName(t.name,t.tag)+" — "+
+    (t.didNotJoin?"Did not join":"Rank #"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points").join("\n")
+    +"\nERROR";
+  navigator.clipboard.writeText(text);
+  $("copyStatus").textContent="Table copied to clipboard.";
+};
+$("fraggerCopyBtn").onclick=()=>{
+  const top=topPlayers(lastPointsRows);
+  if(!top.length){$("fraggerStatus").textContent="Build the points table first.";return;}
+  const h=headingValues();
+  const head=(h.org?h.org+"\n":"")+(h.event?h.event+"\n":"")+"Top 5 Fraggers\n";
+  navigator.clipboard.writeText(head+top.map(p=>"#"+p.rank+" "+p.ign+" ("+p.team+") — "+p.finishes+" finishes").join("\n")+"\nERROR");
+  $("fraggerStatus").textContent="Fraggers copied to clipboard.";
+};
+$("overallCopyBtn").onclick=()=>{
+  const overall=overallRows(matches);
+  if(!overall.length){$("overallStatus").textContent="Build a points table first.";return;}
+  const h=headingValues();
+  const head=(h.org?h.org+"\n":"")+(h.event?h.event+" — ":"")+"Overall Points Table ("+matches.length+" matches)\n";
+  navigator.clipboard.writeText(head+overall.map((t,i)=>
+    (i+1)+". "+t.name+" — "+t.matches+" matches — "+t.wwcd+" WWCD — "+t.finishes+" finishes — "+t.total+" points").join("\n")+"\nERROR");
+  $("overallStatus").textContent="Overall table copied to clipboard.";
+};
+$("downloadBtn").onclick=()=>{
+  if(!lastPointsRows.length){$("copyStatus").textContent="Build the points table first.";return;}
+  const h=headingValues();
+  downloadCanvas(ctx=>drawPointsTable(ctx,lastPointsRows,h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null),
+    ptFileName(h.event),"copyStatus","Points table image downloaded");
+};
+$("fraggerDownloadBtn").onclick=()=>{
+  if(!lastPointsRows.length){$("fraggerStatus").textContent="Build the points table first.";return;}
+  const h=headingValues();
+  const base=ptFileName(h.event).replace(/\.png$/,"");
+  downloadCanvas(ctx=>drawFraggers(ctx,topPlayers(lastPointsRows),h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null),
+    base+"-top-5-fraggers.png","fraggerStatus","Top 5 Fraggers image downloaded");
+};
+$("overallDownloadBtn").onclick=()=>{
+  if(!matches.length){$("overallStatus").textContent="Build a points table first.";return;}
+  const h=headingValues();
+  const base=ptFileName(h.event).replace(/\.png$/,"");
+  downloadCanvas(ctx=>drawOverall(ctx,overallRows(matches),h.org,h.event,currentTheme(),
+    selectedThemeId==="custom"?customBgImage:null,matches.length),
+    base+"-overall.png","overallStatus","Overall table image downloaded");
+};
+/* Point 5a: ek aur match jodo — wahi slotlist, nayi lobby + result.
+   Overall table apne aap judti rahegi. */
+$("addMatchBtn").onclick=()=>{
+  currentMatch=matches.length?Math.max(...matches.map(m=>m.match))+1:1;
+  reviewTeams=[];lastPointsRows=[];removedKeys=new Set();lastUnmatched=[];
+  uploads.lobby=[];uploads.result=[];
+  renderFiles("lobby");renderFiles("result");
+  resetLobbyCheck("Match "+currentMatch+": add the lobby screenshots, check and confirm.");
+  flowOverride=null;
+  updateGate();
+  $("matchActionsStatus").textContent="";
+  $("lobbySection").scrollIntoView({behavior:"smooth"});
+};
+/* Point 5b: share file — slotlist + saare match PT + top fraggers ek
+   JSON file mein. Wahi file dobara kholo to sab kuch wapas aa jayega. */
+function shareFileData(){
+  const h=headingValues();
+  return{
+    app:"black-raven-points-calculator",version:16,
+    exportedAt:new Date().toISOString(),
+    org:h.org,event:h.event,themeId:selectedThemeId,
+    custom:{bg:$("customBg").value,text:$("customText").value,accent:$("customAccent").value},
+    slotTeams:(verifiedSlotTeams||[]).map(t=>({slot:t.slot,name:t.name,tag:t.tag||""})),
+    currentMatch,
+    matches:matches.map(m=>({match:m.match,rows:m.rows,topFraggers:m.topFraggers}))
+  };
+}
+$("exportBtn").onclick=()=>{
+  if(!matches.length){$("matchActionsStatus").textContent="Build a points table first, then save the share file.";return;}
+  const h=headingValues();
+  const base=ptFileName(h.event).replace(/\.png$/,"");
+  const blob=new Blob([JSON.stringify(shareFileData(),null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=base+"-share.json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $("matchActionsStatus").textContent="Share file saved ("+base+"-share.json). Send it to anyone — opening it here restores the slot list, all match tables and top fraggers.";
+};
+async function importShareFile(file,statusId){
+  try{
+    const data=JSON.parse(await file.text());
+    if(!data||data.app!=="black-raven-points-calculator"||!Array.isArray(data.matches))
+      throw new Error("bad file");
+    currentMode="pt";
+    verifiedSlotTeams=(data.slotTeams||[]).map(t=>({slot:t.slot,name:t.name,tag:t.tag||"",truncated:false,inferred:false}));
+    slotlistDraft=verifiedSlotTeams.map(t=>({...t}));
+    $("orgNameInput").value=data.org||"";
+    $("eventHeadingInput").value=data.event||"";
+    selectedThemeId=data.themeId||"black-raven";
+    if(data.custom){
+      $("customBg").value=data.custom.bg||"#101820";
+      $("customText").value=data.custom.text||"#ffffff";
+      $("customAccent").value=data.custom.accent||"#ffd400";
+    }
+    matches=data.matches;
+    currentMatch=data.currentMatch||(matches.length?matches[matches.length-1].match:1);
+    const last=matches.find(m=>m.match===currentMatch)||matches[matches.length-1];
+    lastPointsRows=last?cleanFinalRows(last.rows||[]):[];
+    reviewTeams=lastPointsRows.map(t=>({...t}));
+    removedKeys=new Set();lastUnmatched=[];
+    confirmedLobbyBoxes=lastPointsRows.length?[{slot:0,players:[]}]:null;
+    saveVerifiedState();
+    renderHeadings();renderThemeCards();renderFinalTables();
+    flowOverride=null;
+    updateGate();
+    $(statusId).textContent="Share file opened — slot list, "+matches.length+" match table(s) and top fraggers restored.";
+    $("resultBox").scrollIntoView({behavior:"smooth"});
+  }catch(e){
+    $(statusId).textContent="This file could not be opened. Use a share file saved from this page (.json).";
+  }
+}
+$("importInput").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";
+  if(f)importShareFile(f,"importStatus");
+});
+$("importInput2").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";
+  if(f)importShareFile(f,"matchActionsStatus");
+});
 </script>
 </body>
 </html>
