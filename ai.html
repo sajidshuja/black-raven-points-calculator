@@ -250,7 +250,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Professional slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 24 Dec 2026 · Slotlist + Points Table v12</p>
+<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v13</p>
 <div class="goldRule"></div>
 </header>
 
@@ -354,8 +354,8 @@ window.paddlePredict=async(canvas)=>{
 <span class="stepTag">Step 2</span>
 <h2>Lobby Screenshots <span class="count" id="lobbyCount">(0 images)</span></h2>
 <p class="note">Elimination points are never read from lobby screenshots — only player names and slots. Finishes come from the result screenshots only.</p>
-<p class="note">Enter the first slot number shown in each lobby image.</p>
-<div class="uploadZone"><p class="uploadTitle">Lobby screenshots</p><p class="note">Add every lobby page, then set the first slot shown in each image.</p><input type="file" id="lobbyInput" accept="image/*" multiple></div>
+<p class="note">Slot numbers are read automatically from each panel in the image — nothing to type.</p>
+<div class="uploadZone"><p class="uploadTitle">Lobby screenshots</p><p class="note">Add every lobby page. Each slot panel is zoomed and read on its own.</p><input type="file" id="lobbyInput" accept="image/*" multiple></div>
 <div id="lobbyList"></div>
 <div class="center"><button class="btnPrimary" id="lobbyCheckBtn" disabled>Check Lobby</button>
 <p class="note">Review every slot's players, then confirm. The points table unlocks after confirmation.</p></div>
@@ -699,8 +699,9 @@ function parseLobby(words,W,H,firstSlot){
     }
   });
   boxes.sort((a,b)=>a.band-b.band||a.col-b.col);
-  const anchor=(firstSlot>=1&&firstSlot<=30)?firstSlot:null;
-  boxes.forEach((b,i)=>{b.slot=anchor!==null?anchor+i:null;b.slotGuessed=anchor===null;});
+  /* Slot sequence se kabhi nahi: har panel ka bada slot number zoom karke
+     padha jayega (readLobbyPanels). Tab tak slot null hai. */
+  boxes.forEach(b=>{b.slot=null;b.slotGuessed=false;});
   return boxes;
 }
 /* Kai OCR pass ke lobby box jodo: sabse zyada box/player wala pass base,
@@ -738,12 +739,10 @@ function mergeLobbyPasses(passes,firstSlot){
     }
   }
   base.sort((a,b)=>a.band-b.band||a.col-b.col);
-  const anchor=(firstSlot>=1&&firstSlot<=30)?firstSlot:null;
-  base.forEach((b,i)=>{
+  base.forEach(b=>{
     b.players.sort((x,y)=>(x.y||0)-(y.y||0));
     b.players=b.players.slice(0,4);
-    b.slot=anchor!==null?anchor+i:null;
-    b.slotGuessed=anchor===null;
+    b.slot=null;b.slotGuessed=false;
   });
   return base;
 }
@@ -1057,20 +1056,46 @@ function matchResultTeam(rt,lobbyBoxes,slotTeams){
    tag-prefix (NMC, We, 4Tx) ko slotlist tag/naam se milao, vote se anchor.
    2+ vote ek hi anchor par hon tabhi lagao, warna slot null + flag. */
 function inferLobbyAnchor(boxes,slotTeams){
-  if(!boxes.length||boxes[0].slot!==null)return boxes;
-  const votes={};
-  boxes.forEach((b,i)=>{
-    const prefixes=b.players.map(p=>norm(p.ign).slice(0,3)).filter(x=>x.length>=2);
-    for(const t of slotTeams){
-      const tag=norm(t.tag),name=norm(t.name.replace(/\.\.+/g,""));
-      const hits=prefixes.filter(px=>(tag.length>=2&&(px.startsWith(tag)||tag.startsWith(px.slice(0,2))))||(name&&px.length>=3&&name.includes(px))).length;
-      if(hits>=2){const anchor=t.slot-i;votes[anchor]=(votes[anchor]||0)+hits;}
+  /* Sirf un panel ke liye jinka printed number zoom par bhi nahi padha
+     gaya: pehle page ke padhe hue numberon se grid position ka hisaab,
+     warna player-tag vote. Dono haal mein flag lagega. */
+  const pos=b=>b.band*3+b.col;
+  const known=boxes.filter(b=>b.slotDetected&&b.slot!==null);
+  for(const b of boxes){
+    if(b.slot!==null)continue;
+    if(known.length){
+      /* Sirf sabse paas wale padhe hue panel se hisaab: beech mein
+         gayab slot (gap) ho to door ke panel ka offset galat padta hai */
+      const minD=Math.min(...known.map(k=>Math.abs(pos(b)-pos(k))));
+      const votes={};
+      for(const k of known){
+        if(Math.abs(pos(b)-pos(k))>minD)continue;
+        const v=k.slot+(pos(b)-pos(k));votes[v]=(votes[v]||0)+1;
+      }
+      const best=Object.keys(votes).sort((a,c)=>votes[c]-votes[a])[0];
+      if(best!==undefined&&+best>=1&&+best<=30){
+        b.slot=+best;b.slotGuessed=true;b.anchorInferred=true;continue;
+      }
     }
-  });
-  let best=null,bestVotes=0;
-  for(const a in votes)if(votes[a]>bestVotes){bestVotes=votes[a];best=+a;}
-  if(best!==null&&bestVotes>=4&&best>=1&&best<=30){
-    boxes.forEach((b,i)=>{b.slot=best+i;b.slotGuessed=true;b.anchorInferred=true;});
+  }
+  if(boxes.some(b=>b.slot===null)){
+    const votes={};
+    boxes.forEach(b=>{
+      const prefixes=b.players.map(p=>norm(p.ign).slice(0,3)).filter(x=>x.length>=2);
+      for(const t of slotTeams){
+        const tag=norm(t.tag),name=norm(t.name.replace(/\.\.+/g,""));
+        const hits=prefixes.filter(px=>(tag.length>=2&&(px.startsWith(tag)||tag.startsWith(px.slice(0,2))))||(name&&px.length>=3&&name.includes(px))).length;
+        if(hits>=2){const anchor=t.slot-pos(b);votes[anchor]=(votes[anchor]||0)+hits;}
+      }
+    });
+    let best=null,bestVotes=0;
+    for(const a in votes)if(votes[a]>bestVotes){bestVotes=votes[a];best=+a;}
+    if(best!==null&&bestVotes>=4){
+      boxes.forEach(b=>{
+        if(b.slot===null){const v=best+pos(b);
+          if(v>=1&&v<=30){b.slot=v;b.slotGuessed=true;b.anchorInferred=true;}}
+      });
+    }
   }
   return boxes;
 }
@@ -1110,7 +1135,7 @@ function fixLobbySlots(boxes,slotTeams){
   boxes.forEach(b=>{(pages[b.page===undefined?0:b.page]=pages[b.page===undefined?0:b.page]||[]).push(b);});
   for(const key in pages){
     const page=pages[key].slice().sort((a,b)=>a.band-b.band||a.col-b.col);
-    if(page.some(b=>b.slot===null))continue;
+    if(page.some(b=>b.slot===null||b.slotDetected))continue;
     let bestShift=null;
     for(let k=0;k<page.length;k++)for(const d of[-2,-1,1,2]){
       let gain=0,support=0;
@@ -1130,6 +1155,7 @@ function fixLobbySlots(boxes,slotTeams){
     }
   }
   for(const b of boxes){
+    if(b.slotDetected)continue; /* printed numeral is the truth */
     let best=null,bestHits=0;
     for(const t of slotTeams){
       const hits=tagHits(b.players,t);
@@ -1224,7 +1250,7 @@ function syncTeams(slotTeams,lobbyBoxes,resultTeams){
     /* prefix cross-check: lobby slot galat likha ho to players kisi aur
        team ke honge; unke tag-prefix assigned team se nahi milenge */
     if(hit.tagHits===0&&rt.players.length>=3)
-      t.flags.push("Player tags do not match this team — the first slot of a lobby image may be wrong");
+      t.flags.push("Player tags do not match this team — check this slot in the lobby image");
     t.resultPlayers=rt.players;
     if(rt.players.length>4)t.flags.push(rt.players.length+" players read in this result box (more than 4) — finishes may be overcounted");
     if(rt.finishes!==null){
@@ -1326,7 +1352,7 @@ function buildLobbyCheckRows(slotTeams,boxes){
       else if(players.length===3)notes.push("3 players found — correct if this is a 3-player team");
       if(box.slotCorrectedFrom!==undefined&&box.slotCorrectedFrom!==box.slot)
         notes.push("Shown at slot "+box.slotCorrectedFrom+" in the image; placed at slot "+box.slot+" by player names — please verify");
-      else if(box.anchorInferred)notes.push("First slot was blank; slot estimated from player names — please verify");
+      else if(box.anchorInferred)notes.push("Slot number could not be read from the image; estimated from the panel position — please verify");
       else if(box.slotGuessed&&box.slot!==null)notes.push("Slot assigned by sequence — please verify");
     }
     return notes;
@@ -1628,7 +1654,7 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage){
 }
 /* ===== End pure parsers ===== */
 
-const uploads={slot:[],result:[],lobby:[]}; /* lobby items {file,firstSlot} */
+const uploads={slot:[],result:[],lobby:[]}; /* lobby items {file} — slot numbers are read from the image, never typed */
 let reviewTeams=[];
 /* Slotlist verify flow (Sajid, 22 Dec): pehle slotlist generate + user verify,
    phir PT. verifiedSlotTeams = user ki dekhi/theek ki hui list ka snapshot;
@@ -1666,7 +1692,7 @@ const labels={slot:"Slotlist",result:"Result",lobby:"Lobby"};
 $("preset").innerHTML+='<label class="pointsCell finishCell"><span class="pointsRank">Finish</span><input type="number" class="finishInput" id="finishPts" min="0" value="1" aria-label="Points per finish"><span class="pointsUnit">pt each</span></label>';
 ["slot","result","lobby"].forEach(sec=>{
   $(sec+"Input").addEventListener("change",e=>{
-    for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f,firstSlot:""}:f);
+    for(const f of e.target.files)uploads[sec].push(sec==="lobby"?{file:f}:f);
     e.target.value="";renderFiles(sec);
     if(sec==="slot")resetSlotlistVerification(true);
     if(sec==="lobby")resetLobbyCheck("Lobby image added — run Check Lobby and confirm again.");
@@ -1687,15 +1713,8 @@ function renderFiles(sec){
     const f=sec==="lobby"?item.file:item;
     const div=document.createElement("div");div.className="fileItem";
     let html="<span>"+(i+1)+". "+f.name+"</span>";
-    if(sec==="lobby")html+='<span>First slot: <input type="number" min="1" max="30" value="'+item.firstSlot+'" ></span>';
     html+='<button class="removeBtn">Remove</button>';
     div.innerHTML=html;
-    if(sec==="lobby")div.querySelector("input").onchange=e=>{
-      item.firstSlot=e.target.value;
-      /* Pehla slot badla to purani lobby check/confirmation khatam */
-      resetLobbyCheck("First slot changed — run Check Lobby and confirm again.");
-      updateGate();
-    };
     div.querySelector(".removeBtn").onclick=()=>{uploads[sec].splice(i,1);renderFiles(sec);if(sec==="slot")resetSlotlistVerification(true);if(sec==="lobby")resetLobbyCheck("Lobby image removed — run Check Lobby and confirm again.");updateGate();};
     list.appendChild(div);
   });
@@ -2112,29 +2131,179 @@ async function ocr(file,mode,label){
    ke player join naam dikhenge. User naam/slot theek karke Lobby Sahi
    Hai — Confirm dabayega, tabhi PT banega. Lobby se sirf player naam
    + slot padha jata hai, elimination points bilkul nahi. */
+
+/* ===== v13: har slot panel ko zoom karke padho (Sajid, 26 Dec) =====
+   User ko first slot type karne ki zaroorat nahi. Lobby grid ke har
+   panel (3 column x band) ko kaat kar bada karke OCR karo: bada rang-
+   biranga slot number panel ke upar-bayein kone mein hota hai, player
+   naam uske dayein. Jo number panel par chhapa hai wahi slot hai —
+   sequence se kabhi nahi, isliye gayab slot (no-show) gap hi rehta hai
+   aur baad wali teams shift nahi hoti. */
+async function ocrCanvasWords(canvas){
+  const result=await window.paddlePredict(canvas);
+  const words=[];
+  for(const it of (result.items||[])){
+    const xs=it.poly.map(q=>q[0]),ys=it.poly.map(q=>q[1]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const toks=String(it.text||"").split(/\s+/).filter(Boolean);
+    const total=toks.reduce((n,t)=>n+t.length,0)+(toks.length-1);
+    let cursor=0;
+    for(const t of toks){
+      const wx0=x0+(x1-x0)*(cursor/Math.max(total,1));
+      cursor+=t.length;
+      const wx1=x0+(x1-x0)*(cursor/Math.max(total,1));
+      cursor+=1;
+      words.push({text:t,bbox:{x0:wx0,x1:wx1,y0:y0,y1:y1}});
+    }
+  }
+  return words;
+}
+function panelSlotNumeral(words,pw,ph){
+  /* Panel ke upar-bayein hisse mein bada number. OCR kabhi "05", kabhi
+     "5", kabhi "1 4" do tukdon mein padhta hai. */
+  const cand=words.filter(w=>{
+    const cy=(w.bbox.y0+w.bbox.y1)/2;
+    return w.bbox.x0<pw*0.22&&cy<ph*0.42&&/^[0-9OIl|]{1,2}$/.test(w.text);
+  }).sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const digit=t=>t.replace(/[O]/g,"0").replace(/[Il|]/g,"1");
+  /* Number naam ke saath jud kar bhi padha jata hai: "12ONX..K",
+     "14CExShadow", "25TBxKROZEX", "1uNLxPlayer3" (11 ka dusra 1 = u),
+     "131" (13 ke baad T ka 1). Panel ke bayein kinare par bada token
+     ho to uske shuru ke do ank hi slot hain. */
+  for(const w of words){
+    const cy=(w.bbox.y0+w.bbox.y1)/2;
+    if(w.bbox.x0>=pw*0.12||cy>=ph*0.30||(w.bbox.y1-w.bbox.y0)<=ph*0.13)continue;
+    let m=/^([0-9]{2})(?=[A-Za-z0-9])/.exec(w.text);
+    if(!m&&/^1[uUlI](?=[A-Za-z])/.test(w.text))return 11;
+    if(m){const v=+m[1];if(v>=1&&v<=30)return v;}
+  }
+  for(const w of cand){
+    const v=parseInt(digit(w.text),10);
+    if(v>=1&&v<=30&&(w.bbox.y1-w.bbox.y0)>ph*0.10)return v;
+  }
+  /* do alag digit tukde paas-paas: "1" "4" -> 14 */
+  for(let i=0;i+1<cand.length;i++){
+    const a=cand[i],b=cand[i+1];
+    if(Math.abs(a.bbox.y0-b.bbox.y0)<ph*0.06&&b.bbox.x0-a.bbox.x1<pw*0.05){
+      const v=parseInt(digit(a.text)+digit(b.text),10);
+      if(v>=1&&v<=30)return v;
+    }
+  }
+  for(const w of cand){
+    const v=parseInt(digit(w.text),10);
+    if(v>=1&&v<=30)return v;
+  }
+  return null;
+}
+function panelPlayerNames(words,pw,ph){
+  const rows=[];
+  const cand=words.filter(w=>{
+    const cy=(w.bbox.y0+w.bbox.y1)/2;
+    return w.bbox.x0>=pw*0.10&&w.bbox.x0<pw*0.72&&cy>ph*0.04&&
+      /[A-Za-z]/.test(w.text)&&!isElimWord(w.text)&&!/^(Remaining|Team)$/i.test(w.text);
+  });
+  const grouped=[];
+  for(const w of cand.slice().sort((a,b)=>a.bbox.y0-b.bbox.y0)){
+    const cy=(w.bbox.y0+w.bbox.y1)/2;
+    let g=grouped.find(g=>Math.abs(g.cy-cy)<ph*0.07);
+    if(!g){g={cy,words:[]};grouped.push(g);}
+    g.words.push(w);
+  }
+  for(const g of grouped.sort((a,b)=>a.cy-b.cy)){
+    const ign=g.words.sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text)
+      .filter(t=>!/^[/|\\]?\d+$/.test(t)).join(" ")
+      .replace(/^[^A-Za-z0-9]+/,"").replace(/\s+/g," ").trim();
+    if(ign&&ign.length>=2&&/[A-Za-z]/.test(ign))rows.push(ign);
+  }
+  return rows.slice(0,4);
+}
+function normaliseTagPrefix(players){
+  /* Ek hi panel mein tag kabhi OBO, kabhi OB0/DBO padha jata hai.
+     Majority wala prefix sab par lagao jahan sirf 1 akshar ka farq ho;
+     alag team ke player (CRE panel mein UES) waise hi rahenge. */
+  const parts=players.map(p=>{
+    const m=/^([A-Za-z0-9]{2,5})x(.+)$/.exec(p.ign);
+    return m?{pre:m[1].replace(/0/g,"O"),rest:m[2]}:null;
+  });
+  const counts={};
+  parts.forEach(x=>{if(x)counts[x.pre]=(counts[x.pre]||0)+1;});
+  const top=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  if(!top||counts[top]<2)return players;
+  players.forEach((p,i)=>{
+    const x=parts[i];
+    if(x&&x.pre!==top&&x.pre.length===top.length&&levenshtein(x.pre,top)<=1)
+      p.ign=top+"x"+x.rest;
+    else if(x&&x.pre!==players[i].ign.split("x")[0])
+      p.ign=x.pre+"x"+x.rest;
+  });
+  return players;
+}
+async function readLobbyPanels(file,boxes,imageIndex,total,fullWords,fullW,fullH){
+  /* Har panel ko zoom karke slot number + naam padho. Panel ki jagah
+     poori-photo wale parse ke col/band aur player rows se milti hai. */
+  const img=await loadImage(file);
+  const colX=[0.108,0.352,0.596],panelW=0.248;
+  let detected=0;
+  for(let i=0;i<boxes.length;i++){
+    const b=boxes[i];
+    $("status").textContent="Reading lobby image "+imageIndex+" of "+total+
+      " — zooming panel "+(i+1)+" of "+boxes.length+"…";
+    const topY=Math.max(0,Math.min(...b.players.map(p=>p.y||0.15))-0.025);
+    const sx=colX[b.col]*img.width,sy=topY*img.height;
+    const sw=panelW*img.width,sh=Math.min(0.30*img.height,img.height-sy);
+    const zoom=2.6;
+    const c=document.createElement("canvas");
+    c.width=Math.round(sw*zoom);c.height=Math.round(sh*zoom);
+    c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);
+    try{
+      const words=await ocrCanvasWords(c);
+      let slot=panelSlotNumeral(words,c.width,c.height);
+      if(slot===null&&fullWords){
+        /* Kuch number zoom par gayab ho jate hain par poori photo mein
+           padhe gaye the (slot 10) — wahi number panel ki jagah se lo. */
+        const cand=fullWords.filter(w=>{
+          const cy=(w.bbox.y0+w.bbox.y1)/2;
+          return /^[0-9]{1,2}$/.test(w.text)&&
+            w.bbox.x0>=(colX[b.col]-0.012)*fullW&&w.bbox.x0<(colX[b.col]+0.05)*fullW&&
+            cy>=topY*fullH&&cy<(topY+0.10)*fullH&&(w.bbox.y1-w.bbox.y0)>fullH*0.04;
+        });
+        for(const w of cand){const v=+w.text;if(v>=1&&v<=30){slot=v;break;}}
+      }
+      if(slot!==null){b.slot=slot;b.slotDetected=true;b.slotGuessed=false;detected++;}
+      const names=panelPlayerNames(words,c.width,c.height);
+      if(names.length>b.players.length&&names.length>=2)
+        b.players=names.map((ign,ri)=>({ign,y:(b.players[ri]||{}).y}));
+    }catch(e){/* zoom fail ho to poori-photo wala naam rahega, slot flag ke saath */}
+    normaliseTagPrefix(b.players);
+  }
+  return detected;
+}
+
 async function readLobbyPhotos(slotTeams){
   let boxes=[];
   const lobbyStatus=[];
   for(let i=0;i<uploads.lobby.length;i++){
-    const firstSlot=parseInt(uploads.lobby[i].firstSlot)||null;
     $("status").textContent="Reading lobby image "+(i+1)+" of "+uploads.lobby.length+"…";
-    /* PaddleOCR ek pass mein naam saaf padhta hai; kam mile to grid
-       kaat-bada karke ek aur pass, dono merge ho jate hain. */
+    /* Pehle poori photo se panel ki jagah aur naam, phir har panel ko
+       zoom karke uska chhapa hua slot number padho — user kuch type
+       nahi karega (Sajid, 26 Dec). */
     const passes=[];
     const r=await ocr(uploads.lobby[i].file,"raw","Lobby "+(i+1));
-    passes.push(parseLobby(r.words,r.w,r.h,firstSlot));
-    let lb=mergeLobbyPasses(passes,firstSlot);
+    passes.push(parseLobby(r.words,r.w,r.h,null));
+    let lb=mergeLobbyPasses(passes,null);
     const playerCount=()=>lb.reduce((n,b)=>n+b.players.length,0);
     if(lb.length<6||lb.some(b=>b.players.length<3)){
       const rCrop=await ocr(uploads.lobby[i].file,"lobbyCrop","Lobby "+(i+1)+" (grid crop)");
-      passes.push(parseLobby(rCrop.words,rCrop.w,rCrop.h,firstSlot));
-      lb=mergeLobbyPasses(passes,firstSlot);
+      passes.push(parseLobby(rCrop.words,rCrop.w,rCrop.h,null));
+      lb=mergeLobbyPasses(passes,null);
     }
+    const detected=lb.length?await readLobbyPanels(uploads.lobby[i].file,lb,i+1,uploads.lobby.length,r.words,r.w,r.h):0;
     if(lb.length)
-      lobbyStatus.push("Lobby image "+(i+1)+": "+lb.length+" teams found ("+playerCount()+" players)"+
-        (firstSlot?"":" — first slot was blank, slots estimated from player names"));
+      lobbyStatus.push("Lobby image "+(i+1)+": "+lb.length+" teams found ("+playerCount()+
+        " players), slot numbers read from "+detected+" of "+lb.length+" panels"+
+        (detected<lb.length?" — unread panels are flagged below":""));
     else
-      lobbyStatus.push("Lobby image "+(i+1)+": no teams found. Use the original screenshot and enter its first slot number.");
+      lobbyStatus.push("Lobby image "+(i+1)+": no teams found. Use the original screenshot.");
     lb.forEach(b=>b.page=i);
     boxes=boxes.concat(lb);
   }
@@ -2208,8 +2377,6 @@ $("lobbyCheckBtn").onclick=async()=>{
     return;
   }
   if(!uploads.lobby.length)return;
-  const blankLobby=uploads.lobby.filter(x=>!x.firstSlot).length;
-  if(blankLobby&&!confirm(blankLobby+" lobby image(s) have no first slot number.\n\nSlots will be estimated from player names, which can misplace teams. Enter the first slot for each image for an exact match.\n\nContinue anyway?"))return;
   const btn=$("lobbyCheckBtn");btn.disabled=true;
   confirmedLobbyBoxes=null;reviewTeams=[];lastPointsRows=[];flowOverride=null;
   try{
@@ -2490,7 +2657,7 @@ function renderReview(unmatched){
   lastUnmatched=unmatched||[];
   $("unmatched").innerHTML=lastUnmatched.length
     ?'<p class="flag"><b>Unmatched</b></p>'+lastUnmatched.map((u,ui)=>u.type==="lobby"
-      ?'<p class="flag">Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+") did not match any team — check the first slot of the lobby image.</p>"
+      ?'<p class="flag">Lobby box (slot '+(u.box.slot==null?"?":u.box.slot)+", players: "+u.box.players.map(p=>esc(p.ign)).join(", ")+") did not match any team — check this box against the lobby image.</p>"
       :'<p class="flag">Result rank '+(u.team.rank==null?"?":"#"+u.team.rank)+" could not be matched — players: "+u.team.players.map(p=>esc(p.ign)+" ("+(p.finishes==null?"?":p.finishes)+")").join(", ")+
        '<br>Assign to team: <select id="assignSel'+ui+'">'+
        reviewTeams.map((t,ti)=>'<option value="'+ti+'">Slot '+t.slot+" — "+esc(cleanTeamName(t.name,t.tag))+"</option>").join("")+
