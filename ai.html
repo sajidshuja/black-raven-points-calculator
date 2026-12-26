@@ -250,7 +250,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Professional slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v13</p>
+<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v14</p>
 <div class="goldRule"></div>
 </header>
 
@@ -486,7 +486,7 @@ function parseSlotlist(words){
     /* PaddleOCR kabhi ek-ank wala slot number chhod deta hai ("slot" akela
        reh jata hai, number gayab) — aisi line bhi rakho, slot kram se
        lagega aur inferred flag ke saath verify table mein dikhega. */
-    const m=/Slot\s*(\d{1,3})?\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,5})[\]\)]/i.exec(text);
+    const m=/Slot\s*(\d{1,3})?\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,8})[\]\)]/i.exec(text);
     if(!m)continue;
     let slot=m[1]?+m[1]:null;
     if(slot!==null&&slot>30)slot=+String(slot).slice(0,2); /* "Slot 10" OCR mein "106" padha gaya tha */
@@ -559,9 +559,9 @@ function parseSlotlist(words){
   const seen={};
   const out=list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
   for(const e of out){
-    const bm=/\[([A-Za-z0-9]{1,5})\]/.exec(e.name);
+    const bm=/\[([A-Za-z0-9]{1,8})\]/.exec(e.name);
     if(bm&&!e.tag)e.tag=bm[1].toUpperCase();
-    e.name=e.name.replace(/\[[A-Za-z0-9]{1,5}\]/g,"").replace(/@\S+/g,"").trim();
+    e.name=e.name.replace(/\[[A-Za-z0-9]{1,8}\]/g,"").replace(/@\S+/g,"").trim();
     /* OCR kabhi tag ko naam ke aage jod deta hai: "BS BLUE STAR..." —
        tag garbled ho tab bhi initials se pakad kar hatao */
     e.name=stripTagPrefix(e.name,e.tag);
@@ -1427,7 +1427,7 @@ function stripTagPrefix(name,tag){
 }
 function cleanTeamName(name,tag){
   const cleaned=String(name==null?"":name)
-    .replace(/\[[A-Za-z0-9]{1,5}\]/g,"")
+    .replace(/\[[A-Za-z0-9]{1,8}\]/g,"")
     .replace(/@\S+/g,"")
     .replace(/\s+/g," ").trim();
   return stripTagPrefix(cleaned,tag);
@@ -2478,6 +2478,58 @@ $("generateBtn").onclick=async()=>{
 };
 
 /* ===== Step 1: slotlist generate + verify ===== */
+/* ===== v14: slotlist ki har line zoom karke padho (Sajid, 26 Dec) =====
+   Discord slotlist mein "Slot 5" wala chhota grey pill poori photo par
+   OCR se chhoot jata hai ya galat padha jata hai (5 ko 4, single-digit
+   gayab), isliye pehli rows shift ho jati thi aur lamba tag ([TEAMNG])
+   wali row gir jati thi. Jab base parse mein inferred slot, sequence
+   gap ya missing row dikhe, har "Slot" line ko kaat kar 3x bada karke
+   alag OCR karo — zoom par pill ka number saaf padha jata hai. User ko
+   kuch type nahi karna. */
+async function zoomSlotlistLines(file,words){
+  const lines=groupLines(words).filter(l=>{
+    const t=l.words.map(w=>w.text).join(" ");
+    return /slot/i.test(t)&&!/slot\s*list/i.test(t);
+  });
+  if(lines.length<3)return[];
+  const img=await loadImage(file);
+  const cys=lines.map(l=>l.cy).sort((a,b)=>a-b);
+  const diffs=[];for(let i=1;i<cys.length;i++)diffs.push(cys[i]-cys[i-1]);
+  const pitch=diffs.length?diffs.slice().sort((a,b)=>a-b)[Math.floor(diffs.length/2)]:44;
+  const bandH=Math.max(30,Math.min(pitch*1.18,90));
+  const zoom=Math.min(3,3600/img.width);
+  const out=[];
+  for(const line of lines){
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.width*zoom);c.height=Math.round(bandH*zoom);
+    c.getContext("2d").drawImage(img,0,line.cy-bandH/2,img.width,bandH,0,0,c.width,c.height);
+    const ws=await ocrCanvasWords(c);
+    const text=ws.map(w=>w.text).join(" ");
+    const m=/Slot\s*(\d{1,3})?\s+(.+?)\s*[\[\(]([A-Za-z0-9]{1,8})[\]\)]/i.exec(text);
+    if(!m||!m[1])continue;
+    let slot=+m[1];
+    if(slot>30)slot=+String(slot).slice(0,2);
+    if(slot<1||slot>30)continue;
+    const name=m[2].replace(/@\S+/g,"").replace(/\s+/g," ").trim();
+    if(name)out.push({slot,tag:m[3].toUpperCase(),name,truncated:false,inferred:false,x:0});
+  }
+  return out;
+}
+async function refineSlotlist(file,words,base){
+  const slotLines=groupLines(words).filter(l=>{
+    const t=l.words.map(w=>w.text).join(" ");
+    return /slot/i.test(t)&&!/slot\s*list/i.test(t);
+  }).length;
+  const slots=base.map(t=>t.slot).sort((a,b)=>a-b);
+  const gap=slots.some((s,i)=>i>0&&s!==slots[i-1]+1);
+  const imperfect=base.some(t=>t.inferred)||gap||slotLines>base.length;
+  if(!imperfect||slotLines<3)return base;
+  const zoomed=await zoomSlotlistLines(file,words);
+  if(zoomed.length<base.length)return base;
+  const seen={};
+  const clean=zoomed.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
+  return clean.length>=base.length?clean:base;
+}
 async function generateSlotlistFromPhotos(btn,statusId){
   if(!uploads.slot.length)return;
   btn.disabled=true;
@@ -2487,7 +2539,8 @@ async function generateSlotlistFromPhotos(btn,statusId){
     for(let i=0;i<uploads.slot.length;i++){
       $(statusId).textContent="Reading slot list image "+(i+1)+" of "+uploads.slot.length+"…";
       const r=await ocr(uploads.slot[i],"raw","Slotlist "+(i+1));
-      slotTeams=slotTeams.concat(parseSlotlist(r.words));
+      const base=parseSlotlist(r.words);
+      slotTeams=slotTeams.concat(await refineSlotlist(uploads.slot[i],r.words,base));
     }
     const seen={};
     slotlistDraft=slotTeams.filter(t=>!seen[t.slot]&&(seen[t.slot]=1)).sort((a,b)=>a.slot-b.slot);
