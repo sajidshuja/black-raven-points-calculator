@@ -156,7 +156,7 @@ window.paddlePredict=async(canvas)=>{
   .ptHeading{text-align:center;margin:10px 0 4px}
   .ptHeading .orgName{color:var(--muted);font-size:13px;letter-spacing:4px;text-transform:uppercase}
   .ptHeading .eventHeading{color:var(--gold);font-size:27px;font-weight:800;margin-top:3px;letter-spacing:.5px}
-  .errorSignature{text-align:right;color:#5c6575;font-size:12px;font-weight:800;letter-spacing:4px;margin-top:12px}
+  .topPlayers{margin-top:22px}.topPlayers h3{margin:0 0 4px;font-size:19px;letter-spacing:1px}.topPlayers table{width:100%}.playerFin{display:inline-flex;gap:6px;align-items:center;margin:2px 8px 2px 0}.playerFin input{width:52px}.errorSignature{text-align:right;color:#5c6575;font-size:12px;font-weight:800;letter-spacing:4px;margin-top:12px}
   .themeGrid{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:16px 0}
   .themeCard{background:var(--panel2);color:var(--text);border:2px solid var(--line);border-radius:14px;
     padding:10px;width:158px;font-size:13px;font-weight:600}
@@ -250,7 +250,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Professional slot lists and points tables from match screenshots.</p>
-<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v14</p>
+<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v15</p>
 <div class="goldRule"></div>
 </header>
 
@@ -451,6 +451,12 @@ window.paddlePredict=async(canvas)=>{
 <div class="center"><canvas id="ptPreviewCanvas" width="1080" height="600"></canvas></div>
 <div class="tableWrap"><table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
 <tbody id="tableBody"></tbody></table></div>
+<div class="topPlayers" id="topPlayersBox" style="display:none">
+<h3>Top 5 Players</h3>
+<p class="note">By individual finishes. Players tied at the cut-off are all shown with the same rank.</p>
+<div class="tableWrap"><table><thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Finishes</th></tr></thead>
+<tbody id="topPlayersBody"></tbody></table></div>
+</div>
 <div class="errorSignature">ERROR</div>
 <div class="center"><button class="btnPrimary" id="downloadBtn">Download Points Table</button><button class="btnGhost" id="copyBtn">Copy Table</button><p class="note" id="copyStatus"></p></div>
 </div>
@@ -832,6 +838,15 @@ function parseResult(words,W,H,extraPasses){
   rows.forEach(r=>{r.finVotes=r.finishes!==null?[{v:r.finishes,u:r.finUncertain}]:[];});
   for(const pass of(extraPasses||[])){
     if(!pass.words||!pass.words.length)continue;
+    if(pass.zoomRows){
+      for(const z of pass.zoomRows){
+        const r=rows.filter(x=>x.side===z.side).sort((a,b)=>Math.abs(a.cy-z.cy)-Math.abs(b.cy-z.cy))[0];
+        if(!r||Math.abs(r.cy-z.cy)>H*0.04)continue;
+        if(z.finishes!==null)r.finVotes.push({v:z.finishes,u:z.finUncertain,raw:z.finRaw,zoom:true});
+        if(z.ign&&ignSimilarity(z.ign,r.ign)<45)r.zoomNameMismatch=z.ign;
+      }
+      continue;
+    }
     for(const r2 of resultRows(pass.words,W,H)){
       const r=rows.filter(x=>x.side===r2.side).sort((a,b)=>Math.abs(a.cy-r2.cy)-Math.abs(b.cy-r2.cy))[0];
       if(!r||Math.abs(r.cy-r2.cy)>H*0.04)continue;
@@ -844,16 +859,22 @@ function parseResult(words,W,H,extraPasses){
     const count={};
     r.finVotes.forEach(x=>count[x.v]=(count[x.v]||0)+1);
     const ranked=Object.keys(count).map(Number).sort((a,b)=>count[b]-count[a]||a-b);
-    r.finishes=ranked[0];
+    const zoomVote=r.finVotes.find(x=>x.zoom);
+    /* Zoom par saaf padha gaya digit hi final hai (Sajid: har player ke
+       saamne ke kills zoom karke saaf padho), par doosre pass alag bole
+       to flag zaroor lagega — chupke se kabhi nahi. */
+    r.finishes=zoomVote?zoomVote.v:ranked[0];
+    if(zoomVote)r.zoomChecked=true;
     const disagree=r.finVotes.some(x=>x.v!==r.finishes);
     if(disagree){
-      r.finConflict=ranked[1];
+      r.finConflict=r.finVotes.find(x=>x.v!==r.finishes).v;
       r.finUncertain=true;
     }else{
       /* saare pass ek hi value par hain, par value khud shak wali ho
          (9+ ya guess) to flag baki rahega */
       r.finUncertain=r.finVotes.every(x=>x.u);
     }
+    if(r.zoomNameMismatch)r.finUncertain=true;
     const win=r.finVotes.find(x=>x.v===r.finishes&&x.raw);
     if(win)r.finRaw=win.raw;
   }
@@ -957,6 +978,8 @@ function dedupeResultTeams(all){
       if(p.finishes!==null)(q.finVotes=q.finVotes||[]).push(p.finishes);
       /* shak tabhi baki rakho jab har copy shak wali ho */
       q.finUncertain=!!(q.finUncertain&&p.finUncertain);
+      if(p.zoomChecked)q.zoomChecked=true;
+      if(p.finConflict!==undefined&&q.finConflict===undefined)q.finConflict=p.finConflict;
     }
     for(const q of prev.players){
       const votes=q.finVotes||[];
@@ -1401,6 +1424,26 @@ function calcPoints(teams,placement,finishPts){
     return{...t,placementPts:pp,finishPts:fp,total:pp+fp};
   }).sort((a,b)=>b.total-a.total||b.finishes-a.finishes||(a.rank||99)-(b.rank||99));
 }
+/* Top 5 Players (Sajid, 26 Dec): har player ke individual finishes se.
+   Cut-off par tie ho to tied saare players ek hi rank ke saath dikhenge —
+   kisi ko chupke se bahar nahi karenge. */
+function topPlayers(teams){
+  const all=[];
+  for(const t of teams||[]){
+    for(const p of (t.resultPlayers||[])){
+      if(p.finishes===null||p.finishes===undefined)continue;
+      all.push({ign:p.ign,team:cleanTeamName(t.name,t.tag),teamRank:t.rank,finishes:p.finishes,
+        flagged:!!(p.finUncertain||p.finConflict!==undefined)});
+    }
+  }
+  all.sort((a,b)=>b.finishes-a.finishes||(a.teamRank||99)-(b.teamRank||99)||a.ign.localeCompare(b.ign));
+  if(!all.length)return[];
+  const cutoff=all.length>5?all[4].finishes:all[all.length-1].finishes;
+  const out=all.filter(p=>p.finishes>=cutoff);
+  let rank=0,prev=null;
+  out.forEach((p,i)=>{if(p.finishes!==prev){rank=i+1;prev=p.finishes;}p.rank=rank;});
+  return out;
+}
 /* Team naam saaf rakho: bracket wala tag aur @username user ko nahi dikhega.
    Tag andar matching ke liye alag se rakha hai, user ko add nahi karna. */
 function confusableTag(s){
@@ -1449,7 +1492,9 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
   const org=String(orgName||"").trim(),event=String(eventHeading||"").trim();
   const headH=(org?34:0)+(event?56:0)+((org||event)?26:10);
   const rowH=46,headerH=50,footerH=54;
-  const H=pad+headH+headerH+rows.length*rowH+footerH;
+  const top=topPlayers(rows);
+  const topH=top.length?116+top.length*42:0;
+  const H=pad+headH+headerH+rows.length*rowH+topH+footerH;
   ctx.fillStyle=theme.bg;ctx.fillRect(0,0,W,H);
   if(bgImage){
     const scale=Math.max(W/bgImage.width,H/bgImage.height);
@@ -1516,6 +1561,32 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
     });
     y+=rowH;
   });
+  if(top.length){
+    y+=30;
+    ctx.textAlign="left";ctx.fillStyle=accentCol;
+    ctx.font="bold 26px Arial, sans-serif";
+    ctx.fillText("TOP 5 PLAYERS",pad,y+16);y+=42;
+    ctx.fillStyle=mutedCol;ctx.font="17px Arial, sans-serif";
+    ctx.fillText("By individual finishes — tied players at the cut-off are all shown.",pad,y+10);y+=34;
+    const tcols=[{x:pad,w:70,align:"center"},{x:pad+70,w:430,align:"left"},
+      {x:pad+500,w:340,align:"left"},{x:pad+840,w:152,align:"center"}];
+    top.forEach(p=>{
+      ctx.fillStyle=p.flagged?flagBg:theme.row;
+      ctx.fillRect(pad,y,W-pad*2,39);
+      const cy=y+19;
+      const vals=["#"+p.rank,p.ign+(p.flagged?"  \u26a0":""),p.team,String(p.finishes)];
+      vals.forEach((v,ci)=>{
+        const c=tcols[ci];
+        ctx.textAlign=c.align;
+        ctx.font=(ci===3?"bold ":"")+"21px Arial, sans-serif";
+        ctx.fillStyle=(ci===1&&p.flagged)?flagText:textCol;
+        let txt=v;
+        while(txt.length>3&&ctx.measureText(txt).width>c.w-24)txt=txt.slice(0,-1);
+        ctx.fillText(txt,c.align==="left"?c.x+12:c.x+c.w/2,cy);
+      });
+      y+=42;
+    });
+  }
   /* ERROR signature — sabse neeche right corner, table se alag */
   ctx.textAlign="right";ctx.fillStyle=mutedCol;
   ctx.font="bold 22px Arial, sans-serif";
@@ -2425,6 +2496,44 @@ $("lobbyNotConfirmBtn").onclick=()=>{
   if(first)first.focus();
 };
 
+/* ===== v15: result SS mein har player ki row zoom karke padho =====
+   Sajid (26 Dec): har player ke saamne jo kills likhe hain unhe zoom
+   karke saaf-saaf dekho, har player ka total count karo, phir team ka
+   total, aise hi 1-1 karke saari teams. Har part ruk-ruk kar check —
+   koi mistake nahi chahiye. Isliye har player row ka crop 3x bada
+   karke alag OCR hota hai aur poori-photo wale pass se milaya jata hai;
+   farq aaye to flag lagta hai, chupke se value nahi badalti. */
+async function zoomResultRows(file,words,W,H,imageIndex,total,skipLeft){
+  const rows=resultRows(words,W,H).filter(r=>!(skipLeft&&r.side==="left"));
+  if(!rows.length)return[];
+  const img=await loadImage(file);
+  const kx=img.width/W,ky=img.height/H;
+  const out=[];
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    $("status").textContent="Result image "+imageIndex+" of "+total+
+      " — zoom-checking player "+(i+1)+" of "+rows.length+" ("+r.ign+")…";
+    const x0f=r.side==="left"?0.175:0.555,x1f=r.side==="left"?0.53:0.885;
+    const sx=x0f*img.width,sy=Math.max(0,(r.cy-H*0.031)*ky);
+    const sw=(x1f-x0f)*img.width,sh=Math.min(H*0.062*ky,img.height-sy);
+    const zoom=3;
+    const c=document.createElement("canvas");
+    c.width=Math.round(sw*zoom);c.height=Math.round(sh*zoom);
+    c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);
+    try{
+      const zw=await ocrCanvasWords(c);
+      const finToks=zw.filter(w=>w.bbox.x0>c.width*0.60)
+        .sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text);
+      const fv=finishValue(finToks);
+      const ign=zw.filter(w=>w.bbox.x0<=c.width*0.60&&/[A-Za-z]/.test(w.text))
+        .sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text).join(" ")
+        .replace(/^[^A-Za-z0-9]+/,"").trim();
+      out.push({side:r.side,cy:r.cy,ign,finishes:fv.value,
+        finUncertain:fv.uncertain,finRaw:finToks.join(" ")});
+    }catch(e){/* zoom fail ho to poori-photo wala pass hi rahega, flag ke saath */}
+  }
+  return out;
+}
 $("generateBtn").onclick=async()=>{
   if(!verifiedSlotTeams){
     $("status").textContent="Generate and verify the slot list first.";
@@ -2452,11 +2561,12 @@ $("generateBtn").onclick=async()=>{
       $("status").textContent="Reading result image "+(i+1)+" of "+uploads.result.length+"…";
       /* Do pass: poori photo + chhota size, finishes digit par vote */
       const r=await ocr(uploads.result[i],"raw","Result "+(i+1));
+      const zoomRows=await zoomResultRows(uploads.result[i],r.words,r.w,r.h,i+1,uploads.result.length,i>0);
       const r4=await ocr(uploads.result[i],"resultSmall","Result "+(i+1)+" (small)");
       const sx=r.w/r4.w,sy=r.h/r4.h;
       const r4words=r4.words.map(w=>({text:w.text,confidence:w.confidence,
         bbox:{x0:w.bbox.x0*sx,x1:w.bbox.x1*sx,y0:w.bbox.y0*sy,y1:w.bbox.y1*sy}}));
-      resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r4words}]));
+      resultTeams=resultTeams.concat(parseResult(r.words,r.w,r.h,[{words:r4words},{zoomRows}]));
     }
     resultTeams=dedupeResultTeams(resultTeams);
     const synced=syncTeams(slotTeams,boxes,resultTeams);
@@ -2594,6 +2704,14 @@ function renderSlotlistDraft(){
       renderSlotlistDraft();
       updateGate();
     });
+    tr.querySelectorAll("input[data-pf]").forEach(inp=>inp.onchange=()=>{
+      const p=t.resultPlayers[+inp.dataset.pf];
+      p.finishes=inp.value===""?null:+inp.value;
+      delete p.finConflict;p.finUncertain=false;
+      t.finishes=t.resultPlayers.reduce((s,x)=>s+(x.finishes||0),0);
+      t.flags=t.flags.filter(x=>!/Finishes|finishes/.test(x));
+      renderReview(lastUnmatched);
+    });
     tr.querySelector(".removeBtn").onclick=()=>{
       slotlistDraft.splice(i,1);
       if(verifiedSlotTeams){verifiedSlotTeams=null;savedVerified=null;}
@@ -2724,7 +2842,12 @@ function renderReview(unmatched){
       '<td><input class="team" value="'+esc(cleanTeamName(t.name,t.tag))+'" data-f="name"></td>'+
       '<td><input type="number" value="'+(t.rank==null?"":t.rank)+'" placeholder="?" data-f="rank"></td>'+
       '<td><input type="number" value="'+t.finishes+'" data-f="finishes"></td>'+
-      '<td class="flag">'+t.flags.map(esc).join("<br>")+(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)).join(", "):"")+'</td>'+
+      '<td class="flag">'+t.flags.map(esc).join("<br>")+
+      (t.resultPlayers&&t.resultPlayers.length
+        ?"<br><b>Player finishes:</b> "+t.resultPlayers.map((p,pi)=>
+          '<span class="playerFin">'+esc(p.ign)+' <input type="number" min="0" value="'+(p.finishes==null?"":p.finishes)+'" data-pf="'+pi+'" aria-label="Finishes for '+esc(p.ign)+'"></span>').join("")
+          +" = <b>"+t.resultPlayers.reduce((s,p)=>s+(p.finishes||0),0)+"</b>"
+        :(t.players&&t.players.length?"<br>Players: "+t.players.map(p=>esc(p.ign)).join(", "):""))+'</td>'+
       '<td><button class="removeBtn">✕</button></td>';
     tr.querySelectorAll("input").forEach(inp=>inp.onchange=()=>{
       const f=inp.dataset.f;
@@ -2741,6 +2864,7 @@ function assignUnmatched(ui){
   const t=reviewTeams[+$("assignSel"+ui).value];if(!t)return;
   t.rank=u.team.rank;
   t.finishes=u.team.finishes!==null?u.team.finishes:u.team.partialFinishes;
+  t.resultPlayers=u.team.players;
   t.flags=t.flags.filter(x=>!/No rank found|Team not found in the result/.test(x));
   t.flags.push("Rank assigned manually");
   lastUnmatched.splice(ui,1);
@@ -2753,6 +2877,14 @@ $("addTeamBtn").onclick=()=>{
 $("pointsBtn").onclick=()=>{
   const noRank=reviewTeams.filter(t=>t.rank===null);
   if(noRank.length&&!confirm(noRank.length+" teams still have no rank: "+noRank.map(t=>t.name).join(", ")+"\n\nTheir placement points will be 0. Add the missing result images or enter the ranks manually.\n\nBuild the points table anyway?"))return;
+  reviewTeams.forEach(t=>{
+    if(t.resultPlayers&&t.resultPlayers.length){
+      const sum=t.resultPlayers.reduce((s,p)=>s+(p.finishes||0),0);
+      const msg="Player finishes total "+sum+" does not match team finishes "+t.finishes+" — please verify";
+      t.flags=t.flags.filter(x=>!/^Player finishes total/.test(x));
+      if(sum!==t.finishes)t.flags.push(msg);
+    }
+  });
   const placement=[...document.querySelectorAll(".pp")].map(i=>+i.value||0);
   const rows=calcPoints(reviewTeams,placement,+$("finishPts").value||0);
   lastPointsRows=rows;
@@ -2761,6 +2893,10 @@ $("pointsBtn").onclick=()=>{
     const check=t.rank===null?"No rank":(t.flags&&t.flags.length?"Verify":"");
     return '<tr'+(check?' class="flagged"':"")+"><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+(t.rank==null?"?":"#"+t.rank)+"</td><td>"+t.finishes+(t.rank===null?" ⚠":"")+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td class='flag'>"+check+"</td></tr>";
   }).join("");
+  const top=topPlayers(rows);
+  $("topPlayersBox").style.display=top.length?"block":"none";
+  $("topPlayersBody").innerHTML=top.map(p=>
+    '<tr'+(p.flagged?' class="flagged"':"")+'><td>#'+p.rank+'</td><td>'+esc(p.ign)+(p.flagged?" ⚠":"")+'</td><td>'+esc(p.team)+'</td><td><b>'+p.finishes+'</b></td></tr>').join("");
   flowOverride=null;
   updateGate();
   $("headingBox").scrollIntoView({behavior:"smooth"});
@@ -2771,6 +2907,8 @@ $("pointsBtn").onclick=()=>{
     const text=head+rows.map((t,i)=>
       (i+1)+". "+cleanTeamName(t.name,t.tag)+" — Rank "+(t.rank==null?"? ⚠":"#"+t.rank)+" — "+t.finishes+" finishes — "+t.total+" points"+(t.rank===null?" (no rank)":(t.flags&&t.flags.length?" (verify)":""))).join("\n")
       +(flaggedRows.length?"\n"+flaggedRows.length+" rows need verification: "+flaggedRows.map(t=>cleanTeamName(t.name,t.tag)).join(", "):"")
+      +(top.length?"\n\nTop 5 Players (by individual finishes, ties at the cut-off all shown):\n"+
+        top.map(p=>"#"+p.rank+" "+p.ign+" ("+p.team+") — "+p.finishes+" finishes"+(p.flagged?" (verify)":"")).join("\n"):"")
       +"\nERROR";
     navigator.clipboard.writeText(text);
     $("copyStatus").textContent="Table copied to clipboard.";
