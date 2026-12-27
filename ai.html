@@ -172,8 +172,15 @@ window.paddlePredict=async(canvas)=>{
   .customFields input[type=color]{width:52px;height:38px;border:1px solid var(--line);border-radius:9px;
     background:#0b0d11;vertical-align:middle;margin-left:6px}
   .customFields input[type=file]{color:var(--muted);font-size:13px}
-  #slotPreviewCanvas,#ptPreviewCanvas{width:100%;max-width:760px;height:auto;border:1px solid var(--line);
+  #slotPreviewCanvas,#ptPreviewCanvas,#fraggerPreviewCanvas,#overallPreviewCanvas{width:100%;max-width:760px;height:auto;border:1px solid var(--line);
     border-radius:12px;margin-top:8px}
+  .themeMini{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:14px 0 4px}
+  .themeMini .themeMiniLabel{color:var(--muted);font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;margin-right:2px}
+  .themeMiniBtn{display:inline-flex;align-items:center;gap:7px;background:#0b0d11;color:var(--text);
+    border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .themeMiniBtn:hover{border-color:#3a4252}
+  .themeMiniBtn.selected{border-color:var(--gold);color:var(--gold)}
+  .themeMiniBtn .dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.35);flex:0 0 14px}
   .carryCard{border-color:#1f4d33}
   footer{text-align:center;color:#5c6575;font-size:12.5px;margin-top:28px;line-height:1.7}
   select{background:#0b0d11;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px;font-family:inherit}
@@ -310,7 +317,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Free slot list and points table maker for BGMI organisers — from match screenshots.</p>
-<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v19</p>
+<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v20</p>
 <div class="goldRule"></div>
 </header>
 
@@ -385,7 +392,7 @@ window.paddlePredict=async(canvas)=>{
 <label class="note" for="manualTeamsInput" style="display:block;font-weight:600;color:var(--text)">Teams — one per line</label>
 <textarea class="writtenTeamsInput" id="manualTeamsInput" placeholder="LKO ESPORTS&#10;TEAM VELPIX&#10;NANDAL ESPORTS"></textarea>
 <p class="note">One team name per line. Slot numbers are added in order — or write them yourself, like "Slot 5 TEAM NAME". Tags like [ABC] and @usernames are removed automatically.</p>
-<div class="startSlotRow"><label class="note" for="manualStartSlot">First slot number</label><input type="number" id="manualStartSlot" value="1" min="1" max="30"></div>
+<div class="startSlotRow"><label class="note" for="manualStartSlot">First slot number</label><input type="number" id="manualStartSlot" placeholder="Auto" min="1" max="100"><span class="note">Leave blank — teams are counted so the last team ends at slot 25.</span></div>
 <div class="center"><button class="btnPrimary" id="manualUseBtn">Generate Slot List</button>
 <p id="manualStatus" class="note"></p></div>
 </div>
@@ -410,7 +417,7 @@ window.paddlePredict=async(canvas)=>{
 <label class="note" for="writtenTeamsInput" style="display:block;font-weight:600;color:var(--text)">Team names — one per line</label>
 <textarea class="writtenTeamsInput" id="writtenTeamsInput" placeholder="LKO ESPORTS&#10;TEAM VELPIX&#10;NANDAL ESPORTS"></textarea>
 <p class="note">Slot numbers are added in order — or write them yourself, like "Slot 5 TEAM NAME".</p>
-<div class="startSlotRow"><label class="note" for="writtenStartSlot">First slot number</label><input type="number" id="writtenStartSlot" value="1" min="1" max="30"></div>
+<div class="startSlotRow"><label class="note" for="writtenStartSlot">First slot number</label><input type="number" id="writtenStartSlot" placeholder="Auto" min="1" max="100"><span class="note">Leave blank — teams are counted so the last team ends at slot 25.</span></div>
 <div class="center"><button class="btnPrimary" id="writtenGenerateBtn">Generate Slot List</button>
 <p id="writtenStatus" class="note"></p></div>
 </div>
@@ -527,12 +534,14 @@ window.paddlePredict=async(canvas)=>{
 
 <div class="box" id="resultBox" style="display:none">
 <h2>Points Table</h2>
+<div class="themeMini" data-theme-mini></div>
 <div class="center"><canvas id="ptPreviewCanvas" width="1080" height="600"></canvas></div>
 <div class="center"><button class="btnPrimary" id="downloadBtn">Download Points Table</button><button class="btnGhost" id="copyBtn">Copy Table</button><p class="note" id="copyStatus"></p></div>
 </div>
 
 <div class="box" id="fraggerBox" style="display:none">
 <h2>Top 5 Fraggers</h2>
+<div class="themeMini" data-theme-mini></div>
 <p class="note">By individual finishes. Players tied at the cut-off are all shown with the same rank. This is separate from the points table, with its own download.</p>
 <div class="center"><canvas id="fraggerPreviewCanvas" width="1080" height="600"></canvas></div>
 <div class="center"><button class="btnPrimary" id="fraggerDownloadBtn">Download Top 5 Fraggers</button><button class="btnGhost" id="fraggerCopyBtn">Copy Fraggers</button><p class="note" id="fraggerStatus"></p></div>
@@ -540,6 +549,7 @@ window.paddlePredict=async(canvas)=>{
 
 <div class="box" id="overallBox" style="display:none">
 <h2>Overall Points Table</h2>
+<div class="themeMini" data-theme-mini></div>
 <p class="note" id="overallNote"></p>
 <div class="center"><canvas id="overallPreviewCanvas" width="1080" height="600"></canvas></div>
 <div class="center"><button class="btnPrimary" id="overallDownloadBtn">Download Overall Table</button><button class="btnGhost" id="overallCopyBtn">Copy Overall</button><p class="note" id="overallStatus"></p></div>
@@ -596,6 +606,13 @@ function parseSlotlist(words){
     if(name)discord.push({slot,tag:m[3].toUpperCase(),name,truncated:false,inferred:false,x:line.words[0].bbox.x0});
   }
   if(discord.length>=3){
+    if(discord.every(e=>e.slot===null)){
+      /* photo mein ek bhi slot number nahi mila — Sajid ka 25-end
+         hisaab: total teams count karke aakhri team slot 25 par */
+      const start=firstSlotForCount(discord.length);
+      discord.forEach((e,i)=>{e.slot=start+i;e.inferred=true;});
+      return discord.sort((a,b)=>a.slot-b.slot);
+    }
     /* bina number wali line ka slot aas-paas ke pakke slot se kram mein */
     discord.forEach((e,i)=>{
       if(e.slot!==null)return;
@@ -657,6 +674,12 @@ function parseSlotlist(words){
       e.slot=prev.slot+1;e.inferred=true;
     }
   });
+  if(list.length>=3&&list.every(e=>e.slot===null)){
+    /* poster par ek bhi slot number nahi padha gaya — teams ko
+       25-end hisaab se slot do, estimated flag ke saath verify mein */
+    const start=firstSlotForCount(list.length);
+    list.forEach((e,i)=>{e.slot=start+i;e.inferred=true;});
+  }
   const seen={};
   const out=list.filter(e=>e.slot!==null&&!seen[e.slot]&&(seen[e.slot]=1)).sort((a,b)=>a.slot-b.slot);
   for(const e of out){
@@ -1594,7 +1617,7 @@ function posterTheme(theme,bgImage){
   return{theme,effBg,lightBg,
     text:readableOn(theme.text,effBg,4.5),
     muted:readableOn(theme.muted||theme.text,effBg,4.5),
-    accent:readableOn(theme.accent,effBg,3),
+    accent:readableOn(theme.accent,effBg,4.5),
     row:theme.row,
     rowAlt:lightBg?"rgba(0,0,0,0.045)":"rgba(255,255,255,0.035)",
     line:lightBg?"rgba(0,0,0,0.10)":"rgba(255,255,255,0.08)",
@@ -1653,11 +1676,16 @@ function posterFooter(ctx,W,H,pad,P){
 function posterTableHead(ctx,cols,pad,W,y,headerH,P){
   ctx.fillStyle=P.headBg;ctx.fillRect(pad,y,W-pad*2,headerH);
   ctx.fillStyle=P.accent;ctx.fillRect(pad,y+headerH-3,W-pad*2,3);
-  ctx.font="bold 18px Arial, sans-serif";ctx.textBaseline="middle";
+  ctx.textBaseline="middle";
   for(const c of cols){
     ctx.fillStyle=P.accent;
+    /* header label column se bada ho to font chhota karo — label
+       aapas mein chipke nahi, saaf padha jaye */
+    let size=18;const label=c.label.toUpperCase();
+    do{ctx.font="bold "+size+"px Arial, sans-serif";size--;}
+    while(ctx.measureText(label).width>c.w-14&&size>=11);
     ctx.textAlign=c.align==="left"?"left":"center";
-    ctx.fillText(c.label.toUpperCase(),c.align==="left"?c.x+16:c.x+c.w/2,y+headerH/2);
+    ctx.fillText(label,c.align==="left"?c.x+16:c.x+c.w/2,y+headerH/2);
   }
   return y+headerH;
 }
@@ -2104,7 +2132,7 @@ function restoreVerifiedState(){
   customBgImage=savedVerified.bgImage||null;
   $("customThemeBox").style.display=selectedThemeId==="custom"?"block":"none";
   $("customBgRemoveBtn").style.display=customBgImage?"inline-block":"none";
-  renderHeadings();renderThemeCards();
+  renderHeadings();renderThemeCards();renderThemeMini();
 }
 function updateCarryBox(){
   const show=currentMode==="pt"&&!!verifiedSlotTeams;
@@ -2150,15 +2178,15 @@ $("backHomeBtn").onclick=()=>showMode(null);
 function updateSlotlistSteps(){
   $("themeTitle").textContent=currentMode==="pt"?"Theme — Same as Slot List":"Choose Theme";
   $("themeNote").textContent=currentMode==="pt"
-    ?"The points table preview and download use this theme. Change it here if needed."
-    :"The preview below matches the downloaded image. The points table will use the same theme.";
+    ?"Points Table, Top 5 Fraggers and Overall all use this theme. Change it here or in any result section below."
+    :"The preview below matches the downloaded image. Points Table, Top 5 Fraggers and Overall will use the same theme.";
 }
 function currentTheme(){
   if(selectedThemeId==="custom"){
     const bg=$("customBg").value,text=$("customText").value,accent=$("customAccent").value;
     const effBg=customBgImage?"#111111":bg;
     const safeText=readableOn(text,effBg,4.5);
-    const safeAccent=readableOn(accent,effBg,3);
+    const safeAccent=readableOn(accent,effBg,4.5);
     const note=$("customContrastNote");
     if(note)note.textContent=(safeText!==text||safeAccent!==accent)
       ?"Your chosen colour was not readable on this background, so it has been adjusted for readability."
@@ -2170,6 +2198,35 @@ function currentTheme(){
       muted:safeText,headerText:lum>150?"#000000":"#ffffff"};
   }
   return SLOT_THEMES.find(t=>t.id===selectedThemeId)||SLOT_THEMES[0];
+}
+function renderAllPreviews(){
+  renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();
+}
+function applyTheme(id){
+  selectedThemeId=id;
+  $("customThemeBox").style.display=id==="custom"?"block":"none";
+  renderThemeCards();renderThemeMini();renderAllPreviews();
+  saveVerifiedState();updateCarryBox();
+}
+function renderThemeMini(){
+  document.querySelectorAll("[data-theme-mini]").forEach(box=>{
+    box.innerHTML='<span class="themeMiniLabel">Theme</span>';
+    const cards=SLOT_THEMES.concat([{id:"custom",name:"Custom",bg:"#101820",accent:"#ffd400"}]);
+    for(const t of cards){
+      const btn=document.createElement("button");
+      btn.className="themeMiniBtn"+(selectedThemeId===t.id?" selected":"");
+      btn.innerHTML='<span class="dot" style="background:'+t.bg+';box-shadow:inset 0 0 0 3px '+t.accent+'"></span>'+esc(t.name);
+      btn.onclick=()=>{
+        applyTheme(t.id);
+        if(t.id==="custom")$("themeBox").scrollIntoView({behavior:"smooth"});
+      };
+      box.appendChild(btn);
+    }
+    const edit=document.createElement("button");
+    edit.className="themeMiniBtn";edit.textContent="Edit Theme";
+    edit.onclick=()=>$("themeBox").scrollIntoView({behavior:"smooth"});
+    box.appendChild(edit);
+  });
 }
 function renderThemeCards(){
   const grid=$("themeGrid");grid.innerHTML="";
@@ -2183,12 +2240,7 @@ function renderThemeCards(){
       '<div class="tpRow" style="background:'+t.row+'">05&nbsp;&nbsp;TEAM BLACKFLAG</div>'+
       '<div class="tpRow" style="background:'+t.row+'">06&nbsp;&nbsp;PERVOP</div>'+
       '<div class="tpError">ERROR</div></div>'+esc(t.name);
-    btn.onclick=()=>{
-      selectedThemeId=t.id;
-      $("customThemeBox").style.display=t.id==="custom"?"block":"none";
-      renderThemeCards();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();
-      saveVerifiedState();updateCarryBox();
-    };
+    btn.onclick=()=>applyTheme(t.id);
     grid.appendChild(btn);
   }
 }
@@ -2205,7 +2257,7 @@ function renderSlotPreview(){
   $(id).addEventListener("input",()=>{
     selectedThemeId="custom";
     $("customThemeBox").style.display="block";
-    renderThemeCards();renderSlotPreview();renderPtPreview();
+    renderThemeCards();renderThemeMini();renderAllPreviews();
     saveVerifiedState();updateCarryBox();
   });
 });
@@ -2216,7 +2268,7 @@ $("customBgPhoto").addEventListener("change",async e=>{
     selectedThemeId="custom";
     $("customThemeBox").style.display="block";
     $("customBgRemoveBtn").style.display="inline-block";
-    renderThemeCards();renderSlotPreview();renderPtPreview();
+    renderThemeCards();renderThemeMini();renderAllPreviews();
     saveVerifiedState();updateCarryBox();
   }catch(err){
     $("slotDownloadStatus").textContent="Background image could not be loaded — try another image.";
@@ -2226,7 +2278,7 @@ $("customBgPhoto").addEventListener("change",async e=>{
 $("customBgRemoveBtn").onclick=()=>{
   customBgImage=null;
   $("customBgRemoveBtn").style.display="none";
-  renderSlotPreview();renderPtPreview();
+  renderAllPreviews();
   saveVerifiedState();updateCarryBox();
 };
 $("slotDownloadBtn").onclick=()=>{
@@ -2260,7 +2312,7 @@ $("slotDownloadBtn").onclick=()=>{
     done();
   }
 };
-renderThemeCards();
+renderThemeCards();renderThemeMini();
 
 /* Heading: upar chhota org naam, neeche bada event heading. Dono optional —
    khali chhode to heading dikhegi hi nahi. Slotlist preview aur final PT
@@ -2925,30 +2977,46 @@ $("ptSlotInput").addEventListener("change",e=>{
    Naam jaisa likha hai waisa rehta hai — "72 ESPORTS" ka 72 naam ka
    hissa hai, slot nahi. Plain "1 Team Name" wali list tabhi slot
    samjhi jati hai jab number kram se badh rahe hon. */
+function firstSlotForCount(count){
+  /* Sajid ka niyam (27 Dec): pehle total teams count karo, slotlist
+     hamesha 25 par end ho — 20 teams to slot 6-25, 21 to 5-25,
+     19 to 7-25. 25 se zyada teams hon to slot 1 se shuru karke
+     aage badho, koi team gayab na ho. */
+  return count>=25?1:26-count;
+}
 function parseWrittenTeams(text,startSlot){
   const lines=String(text||"").split(/\r?\n/).map(l=>l.trim().replace(/^[-*•·]\s*/,"")).filter(Boolean);
-  const plainNums=lines.map(l=>{const m=l.match(/^(\d{1,2})\s+(\S.*)$/);return m&&+m[1]>=1&&+m[1]<=30?+m[1]:null;});
+  const plainNums=lines.map(l=>{const m=l.match(/^(\d{1,2})\s+(\S.*)$/);return m&&+m[1]>=1&&+m[1]<=100?+m[1]:null;});
   const numbered=plainNums.filter(n=>n!==null);
   const sequential=numbered.length>=Math.max(2,lines.length*0.6)&&numbered.every((n,i)=>i===0||n>numbered[i-1]);
-  const teams=[],seen={},problems=[];
-  let next=(startSlot>=1&&startSlot<=30)?startSlot:1;
+  /* pehle har line ka naam aur (agar likha hai to) slot nikalo,
+     phir total teams count karke pehla slot tay karo */
+  const entries=[],problems=[];
   lines.forEach((line,i)=>{
     let slot=null,name=line;
-    let m=line.match(/^slot\s*(\d{1,2})\s*[.):,\-]?\s+(.+)$/i)||line.match(/^(\d{1,2})\s*[.):]\s*(.+)$/)||line.match(/^(\d{1,2})\s+-\s+(.+)$/);
+    let m=line.match(/^slot\s*(\d{1,3})\s*[.):,\-]?\s+(.+)$/i)||line.match(/^(\d{1,3})\s*[.):]\s*(.+)$/)||line.match(/^(\d{1,3})\s+-\s+(.+)$/);
     if(m){slot=+m[1];name=m[2];}
     else if(sequential&&plainNums[i]!==null){slot=plainNums[i];name=line.replace(/^\d{1,2}\s+/,"");}
     name=cleanTeamName(name.replace(/@\S+/g,""),"");
     if(!name){problems.push('"'+line+'" — team name is empty');return;}
-    if(slot===null){while(seen[next])next++;slot=next;}
-    if(slot<1||slot>30){problems.push("slot "+slot+" is out of range (1-30)");return;}
-    if(seen[slot]){problems.push("slot "+slot+" is used twice");return;}
-    seen[slot]=1;teams.push({slot,tag:"",name,truncated:false,inferred:false});
-    next=Math.max(next,slot+1);
+    entries.push({slot,name});
   });
+  const userStart=(startSlot>=1&&startSlot<=100)?startSlot:null;
+  let next=userStart!==null?userStart:firstSlotForCount(entries.length);
+  const teams=[],seen={};
+  for(const e of entries){
+    let slot=e.slot;
+    if(slot===null){while(seen[next])next++;slot=next;}
+    if(slot<1||slot>100){problems.push("slot "+slot+" is out of range");continue;}
+    if(seen[slot]){problems.push("slot "+slot+" is used twice");continue;}
+    seen[slot]=1;teams.push({slot,tag:"",name:e.name,truncated:false,inferred:false});
+    next=Math.max(next,slot+1);
+  }
   return{teams:teams.sort((a,b)=>a.slot-b.slot),problems};
 }
 function generateWrittenSlotlist(textId,startId,statusId){
-  const{teams,problems}=parseWrittenTeams($(textId).value,parseInt($(startId).value)||1);
+  const startRaw=$(startId).value.trim();
+  const{teams,problems}=parseWrittenTeams($(textId).value,startRaw===""?null:parseInt(startRaw));
   if(problems.length||!teams.length){
     $(statusId).textContent=teams.length||problems.length
       ?"Could not use this list: "+[...new Set(problems)].join("; ")+". Fix and try again."
@@ -2959,13 +3027,25 @@ function generateWrittenSlotlist(textId,startId,statusId){
   slotlistDraft=teams;
   renderSlotlistDraft();
   $("slotVerifyBox").style.display="block";
-  $(statusId).textContent=teams.length+" teams added. Review the table below.";
+  $(statusId).textContent=teams.length+" teams added — slots "+teams[0].slot+" to "+teams[teams.length-1].slot+". Review the table below.";
   $("slotVerifyStatus").textContent="Verify when the table is correct.";
   updateGate();
   $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
 }
 $("manualUseBtn").onclick=()=>generateWrittenSlotlist("manualTeamsInput","manualStartSlot","manualStatus");
 $("writtenGenerateBtn").onclick=()=>generateWrittenSlotlist("writtenTeamsInput","writtenStartSlot","writtenStatus");
+function writtenCountNote(textId,startId,statusId){
+  const startRaw=$(startId).value.trim();
+  const{teams,problems}=parseWrittenTeams($(textId).value,startRaw===""?null:parseInt(startRaw));
+  $(statusId).textContent=!teams.length?""
+    :teams.length+" teams — slots "+teams[0].slot+" to "+teams[teams.length-1].slot+
+     (problems.length?". Check: "+[...new Set(problems)].join("; "):".");
+}
+[["manualTeamsInput","manualStartSlot","manualStatus"],
+ ["writtenTeamsInput","writtenStartSlot","writtenStatus"]].forEach(([t,st,so])=>{
+  $(t).addEventListener("input",()=>writtenCountNote(t,st,so));
+  $(st).addEventListener("input",()=>writtenCountNote(t,st,so));
+});
 function setSlotChoice(written){
   $("slotChoiceUpload").classList.toggle("selected",!written);
   $("slotChoiceWritten").classList.toggle("selected",written);
@@ -2988,7 +3068,7 @@ $("slotVerifiedBtn").onclick=()=>{
   if(!slotlistDraft.length){$("slotVerifyStatus").textContent="Generate the slot list first.";return;}
   const seen={},problems=[];
   for(const t of slotlistDraft){
-    if(!t.slot||t.slot<1||t.slot>30)problems.push("one team has a missing or invalid slot number");
+    if(!t.slot||t.slot<1||t.slot>100)problems.push("one team has a missing or invalid slot number");
     else if(seen[t.slot])problems.push("slot "+t.slot+" is used by two teams");
     seen[t.slot]=1;
     if(!t.name)problems.push("team name is empty for slot "+(t.slot||"?"));
