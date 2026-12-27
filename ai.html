@@ -323,7 +323,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Free slot list and points table maker for BGMI organisers — from match screenshots.</p>
-<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v25</p>
+<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v26</p>
 <div class="goldRule"></div>
 </header>
 
@@ -1646,13 +1646,25 @@ function hexA(hex,alpha){
    ERROR ke peeche halki gradient, aur table ke peeche glass panel.
    Background hero hissa upar, kinare aur neeche saaf dikhta hai. */
 const POSTER={W:1080,hero:560,footer:96,header:56,pad:64,panelX:36};
+/* v26 (Sajid, 27 Dec): upar khali jagah khatm. Hero fixed nahi hai —
+   table jitni badi, panel utna upar; rows bade karke poster ka
+   1350 height hamesha bhara rehta hai, headline ke neeche bada
+   khali hissa nahi bachta. */
 function posterSize(count,rowMax){
-  const avail=1350-POSTER.hero-POSTER.footer-POSTER.header;
-  const rowH=Math.max(38,Math.min(rowMax||64,Math.floor(avail/Math.max(1,count))));
-  const panelH=POSTER.header+count*rowH;
-  const H=Math.max(1350,POSTER.hero+panelH+POSTER.footer);
+  const n=Math.max(1,count),minHero=400,maxHero=600;
+  let rowH=Math.max(38,Math.min(rowMax||64,
+    Math.floor((1350-minHero-POSTER.footer-POSTER.header)/n)));
+  let panelH=POSTER.header+n*rowH;
+  let hero=1350-POSTER.footer-panelH;
+  if(hero>maxHero){ /* chhoti table: rows aur bade, hero cap par */
+    rowH=Math.min(104,Math.floor((1350-maxHero-POSTER.footer-POSTER.header)/n));
+    panelH=POSTER.header+n*rowH;
+    hero=1350-POSTER.footer-panelH;
+  }
+  hero=Math.min(maxHero,Math.max(minHero,hero));
+  const H=Math.max(1350,hero+panelH+POSTER.footer);
   return{width:POSTER.W,height:H,rowH,headerH:POSTER.header,
-    panelY:POSTER.hero,panelH,pad:POSTER.pad};
+    panelY:hero,panelH,pad:POSTER.pad};
 }
 function roundRectPath(ctx,x,y,w,h,r){
   ctx.beginPath();
@@ -1665,17 +1677,23 @@ function posterBg(ctx,W,H,P,bgImage){
   grad.addColorStop(1,P.theme.bg2||P.theme.bg);
   ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
   if(bgImage){
-    const scale=Math.max(W/bgImage.width,H/bgImage.height);
+    /* Battleground photo mein character neeche hai — photo upar
+       shift karo taaki helmet headline ke neeche, table ke upar
+       poora dikhe, khali aasmaan/dhamaka hi na bache (v26).
+       Shift ke hisaab se scale bada rakho taaki neeche footer ke
+       peeche kaali patti na bache. */
+    const shift=(P.theme&&P.theme.id==="battleground")?Math.round(H*0.25):0;
+    const scale=Math.max(W/bgImage.width,(H+shift)/bgImage.height);
     const dw=bgImage.width*scale,dh=bgImage.height*scale;
-    /* upar ka hissa (subject) hamesha dikhe — crop neeche se ho */
-    ctx.drawImage(bgImage,(W-dw)/2,Math.min(0,H-dh),dw,dh);
+    const bgY=shift?-shift:Math.min(0,H-dh);
+    ctx.drawImage(bgImage,(W-dw)/2,bgY,dw,dh);
   }
   /* headline ke peeche sirf upar halki gradient */
-  const top=ctx.createLinearGradient(0,0,0,POSTER.hero+40);
+  const top=ctx.createLinearGradient(0,0,0,350);
   top.addColorStop(0,"rgba(0,0,0,0.62)");
   top.addColorStop(0.55,"rgba(0,0,0,0.28)");
   top.addColorStop(1,"rgba(0,0,0,0)");
-  ctx.fillStyle=top;ctx.fillRect(0,0,W,POSTER.hero+40);
+  ctx.fillStyle=top;ctx.fillRect(0,0,W,350);
   /* ERROR ke peeche neeche halki gradient */
   const bot=ctx.createLinearGradient(0,H-190,0,H);
   bot.addColorStop(0,"rgba(0,0,0,0)");
@@ -1709,22 +1727,22 @@ function posterHead(ctx,W,pad,P,org,event,title){
   /* headline upar hero hisse mein, background ke upar shadow ke saath */
   ctx.save();
   ctx.shadowColor="rgba(0,0,0,0.85)";ctx.shadowBlur=16;ctx.shadowOffsetY=3;
-  let y=64;ctx.textBaseline="middle";
+  let y=56;ctx.textBaseline="middle";
   if(org){
-    ctx.fillStyle=P.muted;ctx.font="bold 25px Arial, sans-serif";
-    spacedText(ctx,org.toUpperCase(),W/2,y,8);y+=52;
+    ctx.fillStyle=P.muted;ctx.font="bold 27px Arial, sans-serif";
+    spacedText(ctx,org.toUpperCase(),W/2,y,8);y+=50;
   }
   if(event){
-    let size=64;ctx.fillStyle=P.text;
+    let size=74;ctx.fillStyle=P.text;
     do{ctx.font="bold "+size+"px Arial, sans-serif";size-=2;}
     while(ctx.measureText(event).width>W-140&&size>=26);
-    ctx.textAlign="center";ctx.fillText(event,W/2,y+26);y+=84;
+    ctx.textAlign="center";ctx.fillText(event,W/2,y+30);y+=94;
   }
   if(title){
-    ctx.fillStyle=P.accent;ctx.font="bold 40px Arial, sans-serif";
-    spacedText(ctx,title.toUpperCase(),W/2,y+20,7);y+=66;
+    ctx.fillStyle=P.accent;ctx.font="bold 43px Arial, sans-serif";
+    spacedText(ctx,title.toUpperCase(),W/2,y+22,7);y+=72;
   }
-  const rw=210,ry=y+16;
+  const rw=210,ry=y+14;
   ctx.fillStyle=P.accent;ctx.fillRect(W/2-rw/2,ry-2,rw,4);
   ctx.save();ctx.translate(W/2,ry);ctx.rotate(Math.PI/4);
   ctx.fillRect(-7,-7,14,14);ctx.restore();
@@ -1971,10 +1989,21 @@ function slotlistLayout(count,orgName,eventHeading){
      slotlist do column mein — table chhota, hero bada. */
   const cols=count>10?2:1;
   const rowsPerCol=Math.ceil(Math.max(1,count)/cols);
-  const hero=620,headerH=POSTER.header,footer=POSTER.footer;
-  const avail=1350-hero-footer-headerH;
-  const rowH=Math.max(44,Math.min(62,Math.floor(avail/rowsPerCol)));
-  const panelH=headerH+rowsPerCol*rowH;
+  /* v26: hero 620 fixed tha, headline ke neeche ~380px khali padta
+     tha (Sajid ka screenshot). Ab panel upar, rows bade — 19 teams
+     par panel ~478 se, row 72px, poster poora bhara. */
+  const headerH=POSTER.header,footer=POSTER.footer;
+  const minHero=440,maxHero=560;
+  let rowH=Math.max(44,Math.min(72,
+    Math.floor((1350-minHero-footer-headerH)/rowsPerCol)));
+  let panelH=headerH+rowsPerCol*rowH;
+  let hero=1350-footer-panelH;
+  if(hero>maxHero){
+    rowH=Math.min(96,Math.floor((1350-maxHero-footer-headerH)/rowsPerCol));
+    panelH=headerH+rowsPerCol*rowH;
+    hero=1350-footer-panelH;
+  }
+  hero=Math.min(maxHero,Math.max(minHero,hero));
   const H=Math.max(1350,hero+panelH+footer);
   return{width:POSTER.W,height:H,pad:POSTER.pad,rowH,cols,rowsPerCol,
     headerH,panelY:hero,panelH};
@@ -2011,10 +2040,10 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage,opts){
     const cx=pad+col*colW,ry=y+row*L.rowH;
     if(row%2===1){ctx.fillStyle=P.rowAlt;ctx.fillRect(cx,ry,colW,L.rowH);}
     ctx.fillStyle=P.line;ctx.fillRect(cx,ry+L.rowH-1,colW,1);
-    ctx.fillStyle=P.accent;ctx.font="bold 26px Arial, sans-serif";
+    ctx.fillStyle=P.accent;ctx.font="bold 29px Arial, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.fillText(t.slot==null?"\u2014":String(t.slot).padStart(2,"0"),cx+slotW/2,ry+L.rowH/2);
-    ctx.fillStyle=P.text;ctx.font="600 25px Arial, sans-serif";ctx.textAlign="left";
+    ctx.fillStyle=P.text;ctx.font="600 28px Arial, sans-serif";ctx.textAlign="left";
     const full=cleanTeamName(t.name||"",t.tag);
     let name=full;
     while(name.length>3&&ctx.measureText(name).width>colW-slotW-30)name=name.slice(0,-1);
@@ -2024,7 +2053,7 @@ function drawSlotlist(ctx,teams,orgName,eventHeading,theme,bgImage,opts){
   ctx.restore();
   if(opts.customPlaceholder){
     /* Custom card: saaf ishara ki yahan user ki apni photo lagegi */
-    const bx=W/2-300,by=348,bw=600,bh=210;
+    const bx=W/2-300,by=Math.max(262,L.panelY-216),bw=600,bh=200;
     if(by+bh<H-110){
       ctx.save();
       ctx.setLineDash([14,10]);ctx.strokeStyle=P.accent;ctx.lineWidth=3;
