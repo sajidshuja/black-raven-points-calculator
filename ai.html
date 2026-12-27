@@ -237,9 +237,11 @@ window.paddlePredict=async(canvas)=>{
   .ptChoice b{font-size:15.5px;display:block}
   .ptChoice small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:6px}
   .ptChoice.selected{border-color:var(--gold);background:rgba(245,197,24,.05)}
-  #manualTeamsInput{width:100%;box-sizing:border-box;min-height:170px;background:#0b0d11;color:var(--text);
+  .writtenTeamsInput{width:100%;box-sizing:border-box;min-height:170px;background:#0b0d11;color:var(--text);
     border:1px solid var(--line);border-radius:12px;padding:14px;font-family:inherit;font-size:14.5px;line-height:1.7;resize:vertical}
-  #manualTeamsInput:focus{outline:none;border-color:var(--gold)}
+  .writtenTeamsInput:focus{outline:none;border-color:var(--gold)}
+  .startSlotRow{display:flex;align-items:center;gap:10px;margin:12px 0;flex-wrap:wrap}
+  .startSlotRow input{width:76px;background:#0b0d11;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-family:inherit;font-size:14.5px}
   @media(max-width:640px){.ptChoiceGrid{grid-template-columns:1fr}#modeBanner h2{font-size:21px}}
 
   /* ===== v17 premium polish (Sajid) ===== */
@@ -308,7 +310,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Free slot list and points table maker for BGMI organisers — from match screenshots.</p>
-<p id="versionMarker">Version: 26 Dec 2026 · Slotlist + Points Table v17</p>
+<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v19</p>
 <div class="goldRule"></div>
 </header>
 
@@ -329,7 +331,7 @@ window.paddlePredict=async(canvas)=>{
 <h2>What do you want to create?</h2>
 <p class="note">New here? Pick one — upload your screenshots, verify, download. Use original screenshots for the best accuracy.</p>
 <div class="homeOptions">
-<button class="homeOption" id="homeSlotlistBtn"><span class="optArrow">&rarr;</span><span class="optKicker">Create</span><span class="optTitle">Slot <span>List</span></span><small>Upload a slot list screenshot, verify the teams, pick a theme and download the image.</small></button>
+<button class="homeOption" id="homeSlotlistBtn"><span class="optArrow">&rarr;</span><span class="optKicker">Create</span><span class="optTitle">Slot <span>List</span></span><small>Upload a screenshot or type the team names, verify, pick a theme and download the image.</small></button>
 <button class="homeOption" id="homePtBtn"><span class="optArrow">&rarr;</span><span class="optKicker">Create</span><span class="optTitle">Points <span>Table</span></span><small>Build the points table from lobby and result screenshots. A verified slot list is reused automatically.</small></button>
 </div>
 <div class="trustRow"><span><b>Zoom-checked</b> reading</span><span><b>Verified</b> clean downloads</span><span>Top 5 <b>Fraggers</b></span><span><b>Multi-match</b> overall</span></div>
@@ -371,32 +373,47 @@ window.paddlePredict=async(canvas)=>{
 <p class="note">The points table needs the match team list first. Add it here — you stay in the Points Table flow, then move straight to the lobby screenshots.</p>
 <div class="ptChoiceGrid">
 <button class="ptChoice selected" id="ptChoiceUpload" aria-pressed="true"><b>Upload Slot List Screenshot</b><small>We read the teams from your screenshot. You review and verify them here.</small></button>
-<button class="ptChoice" id="ptChoiceManual" aria-pressed="false"><b>Paste / Type Teams</b><small>One team per line: slot number, then team name. Fastest if you already have the list as text.</small></button>
+<button class="ptChoice" id="ptChoiceManual" aria-pressed="false"><b>Paste / Type Teams</b><small>One team name per line — no slot numbers needed. Fastest if you already have the list as text.</small></button>
 </div>
 <div id="ptUploadPanel">
 <div class="uploadZone"><p class="uploadTitle">Slot list screenshot</p><p class="note">Original image recommended. You can add more than one.</p><input type="file" id="ptSlotInput" accept="image/*" multiple></div>
 <div id="ptSlotList"></div>
 <div class="center"><button class="btnPrimary" id="ptSlotGenerateBtn" disabled>Read Teams From Screenshot</button>
 <p id="ptSlotStatus" class="note"></p></div>
-<div id="ptVerifyMount"></div>
 </div>
 <div id="ptManualPanel" style="display:none">
 <label class="note" for="manualTeamsInput" style="display:block;font-weight:600;color:var(--text)">Teams — one per line</label>
-<textarea id="manualTeamsInput" placeholder="1 Team Name&#10;2 Another Team&#10;3 Third Team"></textarea>
-<p class="note">Slot number first, then the team name. Tags like [ABC] and @usernames are removed automatically.</p>
-<div class="center"><button class="btnPrimary" id="manualUseBtn">Use This List</button>
+<textarea class="writtenTeamsInput" id="manualTeamsInput" placeholder="LKO ESPORTS&#10;TEAM VELPIX&#10;NANDAL ESPORTS"></textarea>
+<p class="note">One team name per line. Slot numbers are added in order — or write them yourself, like "Slot 5 TEAM NAME". Tags like [ABC] and @usernames are removed automatically.</p>
+<div class="startSlotRow"><label class="note" for="manualStartSlot">First slot number</label><input type="number" id="manualStartSlot" value="1" min="1" max="30"></div>
+<div class="center"><button class="btnPrimary" id="manualUseBtn">Generate Slot List</button>
 <p id="manualStatus" class="note"></p></div>
 </div>
+<div id="ptVerifyMount"></div>
 </div>
 
 <div class="box" id="slotSection" style="display:none">
 <span class="stepTag">Step 1</span>
 <h2>Slot List <span class="count" id="slotCount">(0 images)</span></h2>
-<p class="note">Upload the slot list screenshot and generate. Review the teams, fix any errors, then verify.</p>
+<p class="note">Upload a screenshot or type the team names. Review the teams, fix any errors, then verify.</p>
+<div class="ptChoiceGrid">
+<button class="ptChoice selected" id="slotChoiceUpload" aria-pressed="true"><b>Upload Screenshot</b><small>We read the teams from your slot list screenshot.</small></button>
+<button class="ptChoice" id="slotChoiceWritten" aria-pressed="false"><b>Type / Paste Team Names</b><small>One team name per line — no slot numbers needed.</small></button>
+</div>
+<div id="slotUploadPanel">
 <div class="uploadZone"><p class="uploadTitle">Slot list screenshot</p><p class="note">Original image recommended. You can add more than one.</p><input type="file" id="slotInput" accept="image/*" multiple></div>
 <div id="slotList"></div>
 <div class="center"><button class="btnPrimary" id="slotGenerateBtn" disabled>Generate Slot List</button>
 <p id="slotStatus" class="note"></p></div>
+</div>
+<div id="slotWrittenPanel" style="display:none">
+<label class="note" for="writtenTeamsInput" style="display:block;font-weight:600;color:var(--text)">Team names — one per line</label>
+<textarea class="writtenTeamsInput" id="writtenTeamsInput" placeholder="LKO ESPORTS&#10;TEAM VELPIX&#10;NANDAL ESPORTS"></textarea>
+<p class="note">Slot numbers are added in order — or write them yourself, like "Slot 5 TEAM NAME".</p>
+<div class="startSlotRow"><label class="note" for="writtenStartSlot">First slot number</label><input type="number" id="writtenStartSlot" value="1" min="1" max="30"></div>
+<div class="center"><button class="btnPrimary" id="writtenGenerateBtn">Generate Slot List</button>
+<p id="writtenStatus" class="note"></p></div>
+</div>
 <div id="slotVerifyBox" style="display:none">
 <p class="note" style="font-size:15px;color:var(--text)"><b>Verify Slot List</b> — correct any slot or team name, then confirm.</p>
 <div class="ptHeading" id="slotHeadingPreview" style="display:none">
@@ -510,14 +527,7 @@ window.paddlePredict=async(canvas)=>{
 
 <div class="box" id="resultBox" style="display:none">
 <h2>Points Table</h2>
-<div class="ptHeading" id="ptHeading" style="display:none">
-<div class="orgName" id="ptOrgName"></div>
-<div class="eventHeading" id="ptEventHeading"></div>
-</div>
 <div class="center"><canvas id="ptPreviewCanvas" width="1080" height="600"></canvas></div>
-<div class="tableWrap"><table><thead><tr><th>#</th><th>Team</th><th>Rank</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th><th>Check</th></tr></thead>
-<tbody id="tableBody"></tbody></table></div>
-<div class="errorSignature">ERROR</div>
 <div class="center"><button class="btnPrimary" id="downloadBtn">Download Points Table</button><button class="btnGhost" id="copyBtn">Copy Table</button><p class="note" id="copyStatus"></p></div>
 </div>
 
@@ -525,9 +535,6 @@ window.paddlePredict=async(canvas)=>{
 <h2>Top 5 Fraggers</h2>
 <p class="note">By individual finishes. Players tied at the cut-off are all shown with the same rank. This is separate from the points table, with its own download.</p>
 <div class="center"><canvas id="fraggerPreviewCanvas" width="1080" height="600"></canvas></div>
-<div class="tableWrap"><table><thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Finishes</th></tr></thead>
-<tbody id="topPlayersBody"></tbody></table></div>
-<div class="errorSignature">ERROR</div>
 <div class="center"><button class="btnPrimary" id="fraggerDownloadBtn">Download Top 5 Fraggers</button><button class="btnGhost" id="fraggerCopyBtn">Copy Fraggers</button><p class="note" id="fraggerStatus"></p></div>
 </div>
 
@@ -535,9 +542,6 @@ window.paddlePredict=async(canvas)=>{
 <h2>Overall Points Table</h2>
 <p class="note" id="overallNote"></p>
 <div class="center"><canvas id="overallPreviewCanvas" width="1080" height="600"></canvas></div>
-<div class="tableWrap"><table><thead><tr><th>#</th><th>Team</th><th>Matches</th><th>WWCD</th><th>Finishes</th><th>Placement Pts</th><th>Finish Pts</th><th>Total</th></tr></thead>
-<tbody id="overallBody"></tbody></table></div>
-<div class="errorSignature">ERROR</div>
 <div class="center"><button class="btnPrimary" id="overallDownloadBtn">Download Overall Table</button><button class="btnGhost" id="overallCopyBtn">Copy Overall</button><p class="note" id="overallStatus"></p></div>
 </div>
 
@@ -1696,11 +1700,11 @@ function drawPointsTable(ctx,rows,orgName,eventHeading,theme,bgImage){
   y=posterTableHead(ctx,cols,pad,W,y,headerH,P);
   rows.forEach((t,i)=>{
     const flagged=!t.didNotJoin&&t.flags&&t.flags.length;
-    const name=cleanTeamName(t.name||"",t.tag)+(flagged?"  \u26a0":"");
+    const name=cleanTeamName(t.name||"",t.tag)+(t.didNotJoin?"  \u00b7 Did not join":"")+(flagged?"  \u26a0":"");
     y=posterRow(ctx,cols,[String(i+1),name,t.rank==null?"\u2014":"#"+t.rank,
       String(t.finishes==null?0:t.finishes),String(t.placementPts||0),
       String(t.finishPts||0),String(t.total||0)],
-      pad,W,y,rowH,P,{alt:i%2===1,medal:i<3&&t.rank!=null,flagged,boldCol:6});
+      pad,W,y,rowH,P,{alt:i%2===1,medal:i<3&&t.rank!=null,flagged,boldCol:6,fontSize:t.didNotJoin?20:23});
   });
   posterFooter(ctx,W,H,pad,P);
   return{width:W,height:H};
@@ -2270,9 +2274,6 @@ function renderHeadings(){
   $("slotHeadingPreview").style.display=show?"block":"none";
   $("slotOrgPreview").textContent=h.org;
   $("slotEventPreview").textContent=h.event;
-  $("ptHeading").style.display=show?"block":"none";
-  $("ptOrgName").textContent=h.org;
-  $("ptEventHeading").textContent=h.event;
 }
 $("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
 $("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
@@ -2918,32 +2919,64 @@ $("ptSlotInput").addEventListener("change",e=>{
   $("ptSlotStatus").textContent=uploads.slot.length?"Screenshot added — read the teams, then verify below.":"";
   updateGate();
 });
-$("manualUseBtn").onclick=()=>{
-  const lines=$("manualTeamsInput").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+/* Written slotlist (Sajid, 27 Dec): ek line mein ek team naam likh/paste
+   karo, slot list ban jayegi. Slot number khud kram se lagta hai;
+   "Slot 5 NAME" ya "5. NAME" likha ho to wahi slot rakha jata hai.
+   Naam jaisa likha hai waisa rehta hai — "72 ESPORTS" ka 72 naam ka
+   hissa hai, slot nahi. Plain "1 Team Name" wali list tabhi slot
+   samjhi jati hai jab number kram se badh rahe hon. */
+function parseWrittenTeams(text,startSlot){
+  const lines=String(text||"").split(/\r?\n/).map(l=>l.trim().replace(/^[-*•·]\s*/,"")).filter(Boolean);
+  const plainNums=lines.map(l=>{const m=l.match(/^(\d{1,2})\s+(\S.*)$/);return m&&+m[1]>=1&&+m[1]<=30?+m[1]:null;});
+  const numbered=plainNums.filter(n=>n!==null);
+  const sequential=numbered.length>=Math.max(2,lines.length*0.6)&&numbered.every((n,i)=>i===0||n>numbered[i-1]);
   const teams=[],seen={},problems=[];
-  for(const line of lines){
-    const m=line.match(/^(?:slot\s*)?(\d{1,2})\s*[.):,\-]?\s+(.+)$/i);
-    if(!m){problems.push('"'+line+'" — start the line with the slot number');continue;}
-    const slot=+m[1],name=cleanTeamName(m[2],"");
-    if(slot<1||slot>30){problems.push("slot "+slot+" is out of range (1–30)");continue;}
-    if(seen[slot]){problems.push("slot "+slot+" is used twice");continue;}
-    if(!name){problems.push("team name is empty for slot "+slot);continue;}
+  let next=(startSlot>=1&&startSlot<=30)?startSlot:1;
+  lines.forEach((line,i)=>{
+    let slot=null,name=line;
+    let m=line.match(/^slot\s*(\d{1,2})\s*[.):,\-]?\s+(.+)$/i)||line.match(/^(\d{1,2})\s*[.):]\s*(.+)$/)||line.match(/^(\d{1,2})\s+-\s+(.+)$/);
+    if(m){slot=+m[1];name=m[2];}
+    else if(sequential&&plainNums[i]!==null){slot=plainNums[i];name=line.replace(/^\d{1,2}\s+/,"");}
+    name=cleanTeamName(name.replace(/@\S+/g,""),"");
+    if(!name){problems.push('"'+line+'" — team name is empty');return;}
+    if(slot===null){while(seen[next])next++;slot=next;}
+    if(slot<1||slot>30){problems.push("slot "+slot+" is out of range (1-30)");return;}
+    if(seen[slot]){problems.push("slot "+slot+" is used twice");return;}
     seen[slot]=1;teams.push({slot,tag:"",name,truncated:false,inferred:false});
-  }
+    next=Math.max(next,slot+1);
+  });
+  return{teams:teams.sort((a,b)=>a.slot-b.slot),problems};
+}
+function generateWrittenSlotlist(textId,startId,statusId){
+  const{teams,problems}=parseWrittenTeams($(textId).value,parseInt($(startId).value)||1);
   if(problems.length||!teams.length){
-    $("manualStatus").textContent=teams.length||problems.length
+    $(statusId).textContent=teams.length||problems.length
       ?"Could not use this list: "+[...new Set(problems)].join("; ")+". Fix and try again."
-      :"Paste at least one team, one per line.";
+      :"Type or paste at least one team name, one per line.";
     return;
   }
-  slotlistDraft=teams.sort((a,b)=>a.slot-b.slot);
-  verifiedSlotTeams=slotlistDraft.map(t=>({...t}));
-  saveVerifiedState();
-  $("manualStatus").textContent="";
-  flowOverride=null;
+  resetSlotlistVerification(true);
+  slotlistDraft=teams;
+  renderSlotlistDraft();
+  $("slotVerifyBox").style.display="block";
+  $(statusId).textContent=teams.length+" teams added. Review the table below.";
+  $("slotVerifyStatus").textContent="Verify when the table is correct.";
   updateGate();
-  $("lobbySection").scrollIntoView({behavior:"smooth"});
-};
+  $("slotVerifyBox").scrollIntoView({behavior:"smooth"});
+}
+$("manualUseBtn").onclick=()=>generateWrittenSlotlist("manualTeamsInput","manualStartSlot","manualStatus");
+$("writtenGenerateBtn").onclick=()=>generateWrittenSlotlist("writtenTeamsInput","writtenStartSlot","writtenStatus");
+function setSlotChoice(written){
+  $("slotChoiceUpload").classList.toggle("selected",!written);
+  $("slotChoiceWritten").classList.toggle("selected",written);
+  $("slotChoiceUpload").setAttribute("aria-pressed",String(!written));
+  $("slotChoiceWritten").setAttribute("aria-pressed",String(written));
+  $("slotUploadPanel").style.display=written?"none":"block";
+  $("slotWrittenPanel").style.display=written?"block":"none";
+  $("slotCount").style.display=written?"none":"";
+}
+$("slotChoiceUpload").onclick=()=>setSlotChoice(false);
+$("slotChoiceWritten").onclick=()=>setSlotChoice(true);
 $("slotAddTeamBtn").onclick=()=>{
   slotlistDraft.push({slot:slotlistDraft.length?Math.max(...slotlistDraft.map(t=>t.slot||0))+1:1,tag:"",name:"",truncated:false,inferred:false});
   if(verifiedSlotTeams){verifiedSlotTeams=null;savedVerified=null;}
@@ -3080,22 +3113,13 @@ function cleanFinalRows(rows){
     resultPlayers:(t.resultPlayers||[]).map(p=>({...p,finUncertain:false,finConflict:undefined}))}));
 }
 function renderFinalTables(){
+  /* v18 (Sajid): har result sirf ek baar — poster preview hi final hai,
+     neeche wahi data table mein dobara nahi. Download bhi wahi image. */
   const rows=lastPointsRows;
-  $("tableBody").innerHTML=rows.map((t,i)=>
-    "<tr><td>"+(i+1)+"</td><td>"+esc(cleanTeamName(t.name,t.tag))+"</td><td>"+
-    (t.rank==null?"—":"#"+t.rank)+"</td><td>"+t.finishes+"</td><td>"+t.placementPts+
-    "</td><td>"+t.finishPts+"</td><td><b>"+t.total+"</b></td><td>"+
-    (t.didNotJoin?"Did not join":"")+"</td></tr>").join("");
   const top=topPlayers(rows);
-  $("topPlayersBody").innerHTML=top.map(p=>
-    "<tr><td>#"+p.rank+"</td><td>"+esc(p.ign)+"</td><td>"+esc(p.team)+"</td><td><b>"+p.finishes+"</b></td></tr>").join("");
   const overall=overallRows(matches);
   $("overallNote").textContent=matches.length+" match"+(matches.length===1?"":"es")+
     " combined — placement and finish points added across every match.";
-  $("overallBody").innerHTML=overall.map((t,i)=>
-    "<tr><td>"+(i+1)+"</td><td>"+esc(t.name)+"</td><td>"+t.matches+"</td><td>"+t.wwcd+
-    "</td><td>"+t.finishes+"</td><td>"+t.placementPts+"</td><td>"+t.finishPts+
-    "</td><td><b>"+t.total+"</b></td></tr>").join("");
   return{top,overall};
 }
 function renderFraggerPreview(){
