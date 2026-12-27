@@ -157,16 +157,18 @@ window.paddlePredict=async(canvas)=>{
   .ptHeading .orgName{color:var(--muted);font-size:13px;letter-spacing:4px;text-transform:uppercase}
   .ptHeading .eventHeading{color:var(--gold);font-size:27px;font-weight:800;margin-top:3px;letter-spacing:.5px}
   .topPlayers{margin-top:22px}.topPlayers h3{margin:0 0 4px;font-size:19px;letter-spacing:1px}.topPlayers table{width:100%}.playerFin{display:inline-flex;gap:6px;align-items:center;margin:2px 8px 2px 0}.playerFin input{width:52px}.errorSignature{text-align:right;color:#5c6575;font-size:12px;font-weight:800;letter-spacing:4px;margin-top:12px}
-  .themeGrid{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:16px 0}
-  .themeCard{background:var(--panel2);color:var(--text);border:2px solid var(--line);border-radius:14px;
-    padding:10px;width:158px;font-size:13px;font-weight:600}
-  .themeCard:hover{border-color:#3a4252}
-  .themeCard.selected{border-color:var(--gold)}
-  .themePreview{border-radius:9px;padding:12px 8px;min-height:92px;text-align:center;position:relative;margin-bottom:8px}
-  .themePreview .tpOrg{font-size:9px;letter-spacing:2px}
-  .themePreview .tpEvent{font-size:15px;font-weight:800;margin:3px 0 8px}
-  .themePreview .tpRow{font-size:11px;border-radius:4px;padding:3px 6px;margin:3px 0;text-align:left}
-  .themePreview .tpError{position:absolute;right:8px;bottom:5px;font-size:9px;font-weight:800;letter-spacing:2px}
+  .themeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:16px;margin:18px 0}
+  .themeCard{position:relative;background:linear-gradient(180deg,#191d26,#11141b);color:var(--text);
+    border:2px solid var(--line);border-radius:16px;padding:10px 10px 12px;font-size:13.5px;font-weight:700;
+    cursor:pointer;text-align:center;transition:border-color .15s,transform .15s,box-shadow .15s}
+  .themeCard:hover{border-color:#454f63;transform:translateY(-2px)}
+  .themeCard.selected{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 12px 28px rgba(0,0,0,.5)}
+  .themeCard .tpCanvas{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+  .themeCard .tpName{display:block;margin-top:10px;letter-spacing:.4px}
+  .themeCard.selected .tpName{color:var(--gold)}
+  .themeCard .tpTick{position:absolute;top:-11px;right:-11px;width:28px;height:28px;border-radius:50%;
+    background:var(--gold);color:#000;font-size:16px;font-weight:900;line-height:28px;text-align:center;
+    box-shadow:0 4px 12px rgba(0,0,0,.55);z-index:2}
   .customFields{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center;margin:14px 0}
   .customFields label{color:var(--muted);font-size:13px;font-weight:600}
   .customFields input[type=color]{width:52px;height:38px;border:1px solid var(--line);border-radius:9px;
@@ -192,6 +194,7 @@ window.paddlePredict=async(canvas)=>{
     td input.player{width:112px}
     table{font-size:12.5px}
     .stepItem{font-size:10.5px;padding:8px 2px}
+    .themeGrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
   }
 
   /* ===== v11 professional polish ===== */
@@ -317,7 +320,7 @@ window.paddlePredict=async(canvas)=>{
 <div class="brandMark">Esports</div>
 <h1>POINTS <span class="thin">TABLE</span></h1>
 <p class="tagline">Free slot list and points table maker for BGMI organisers — from match screenshots.</p>
-<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v20</p>
+<p id="versionMarker">Version: 27 Dec 2026 · Slotlist + Points Table v21</p>
 <div class="goldRule"></div>
 </header>
 
@@ -1613,25 +1616,42 @@ function ptFileName(eventHeading){
 function posterTheme(theme,bgImage){
   theme=theme||{bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"};
   const effBg=bgImage?"#111111":theme.bg;
+  const effBg2=bgImage?"#111111":(theme.bg2||theme.bg);
   const lightBg=contrastRatio("#000000",effBg)>contrastRatio("#ffffff",effBg);
-  return{theme,effBg,lightBg,
-    text:readableOn(theme.text,effBg,4.5),
-    muted:readableOn(theme.muted||theme.text,effBg,4.5),
-    accent:readableOn(theme.accent,effBg,4.5),
+  return{theme,effBg,effBg2,lightBg,
+    text:readableOnAll(theme.text,[effBg,effBg2],4.5),
+    muted:readableOnAll(theme.muted||theme.text,[effBg,effBg2],4.5),
+    accent:readableOnAll(theme.accent,[effBg,effBg2],4.5),
     row:theme.row,
     rowAlt:lightBg?"rgba(0,0,0,0.045)":"rgba(255,255,255,0.035)",
     line:lightBg?"rgba(0,0,0,0.10)":"rgba(255,255,255,0.08)",
     headBg:lightBg?"rgba(0,0,0,0.06)":"rgba(255,255,255,0.05)"};
 }
+function hexA(hex,alpha){
+  const c=hexRgb(hex);if(!c)return "rgba(255,255,255,"+alpha+")";
+  return "rgba("+c[0]+","+c[1]+","+c[2]+","+alpha+")";
+}
 function posterBg(ctx,W,H,P,bgImage){
-  ctx.fillStyle=P.theme.bg;ctx.fillRect(0,0,W,H);
+  /* gradient depth: ek kone se dusre kone tak halka rang badlav,
+     upar accent ki halki chamak — poster flat na lage, naam phir bhi
+     contrast guard se saaf padha jaye */
+  const grad=ctx.createLinearGradient(0,0,W,H);
+  grad.addColorStop(0,P.theme.bg);
+  grad.addColorStop(1,P.theme.bg2||P.theme.bg);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
   if(bgImage){
     const scale=Math.max(W/bgImage.width,H/bgImage.height);
     const dw=bgImage.width*scale,dh=bgImage.height*scale;
     ctx.drawImage(bgImage,(W-dw)/2,(H-dh)/2,dw,dh);
     ctx.fillStyle="rgba(0,0,0,0.68)";ctx.fillRect(0,0,W,H);
   }
+  const glow=ctx.createRadialGradient(W/2,-H*0.12,0,W/2,-H*0.12,W*0.85);
+  glow.addColorStop(0,hexA(P.accent,P.lightBg?0.10:0.13));
+  glow.addColorStop(1,hexA(P.accent,0));
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
   ctx.fillStyle=P.accent;ctx.fillRect(0,0,W,7);
+  ctx.strokeStyle=hexA(P.accent,0.28);ctx.lineWidth=2;
+  ctx.strokeRect(15,15,W-30,H-30);
 }
 function spacedText(ctx,text,x,y,spacing){
   /* manual letterspacing, centred on x */
@@ -1847,11 +1867,40 @@ function readableOn(fg,bg,minRatio){
   }
   return best;
 }
+/* Gradient ke dono sire par padha jaye — sabse kam contrast wala
+   sira hi asal pariksha hai */
+function readableOnAll(fg,bgs,minRatio){
+  if(!hexRgb(fg))return fg;
+  const worst=hex=>Math.min(...bgs.map(bg=>contrastRatio(hex,bg)));
+  if(worst(fg)>=minRatio)return fg;
+  const c=hexRgb(fg);
+  let best=fg,bestRatio=worst(fg);
+  for(const target of[[255,255,255],[0,0,0]]){
+    for(let step=1;step<=20;step++){
+      const mix=c.map((v,i)=>Math.round(v+(target[i]-v)*step/20));
+      const hex="#"+mix.map(v=>v.toString(16).padStart(2,"0")).join("");
+      const r=worst(hex);
+      if(r>bestRatio){best=hex;bestRatio=r;}
+      if(r>=minRatio)return hex;
+    }
+  }
+  return best;
+}
+function mixHex(hex,targetHex,amt){
+  const a=hexRgb(hex),b=hexRgb(targetHex);
+  if(!a||!b)return hex;
+  return "#"+a.map((v,i)=>Math.round(v+(b[i]-v)*amt)
+    .toString(16).padStart(2,"0")).join("");
+}
 const SLOT_THEMES=[
-  {id:"black-raven",name:"Black Raven",bg:"#000000",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#bbbbbb"},
-  {id:"midnight-blue",name:"Midnight Blue",bg:"#07142e",text:"#ffffff",accent:"#38bdf8",row:"#0d2147",muted:"#a8c4e8"},
-  {id:"maroon-red",name:"Maroon Red",bg:"#2a0505",text:"#ffffff",accent:"#ff7a45",row:"#431010",muted:"#e8b8a8"},
-  {id:"light-clean",name:"Light Clean",bg:"#f5f2ea",text:"#161616",accent:"#161616",row:"#ffffff",muted:"#666666",headerText:"#ffffff"}
+  {id:"black-raven",name:"Black Raven",bg:"#050505",bg2:"#211c0d",text:"#ffffff",accent:"#ffd400",row:"#161616",muted:"#c9c9c9"},
+  {id:"midnight-blue",name:"Midnight Blue",bg:"#050f24",bg2:"#0d2a5c",text:"#ffffff",accent:"#38bdf8",row:"#0d2147",muted:"#a8c4e8"},
+  {id:"maroon-red",name:"Maroon Red",bg:"#1d0303",bg2:"#4a0d0d",text:"#ffffff",accent:"#ff7a45",row:"#431010",muted:"#eec0ae"},
+  {id:"emerald",name:"Emerald",bg:"#02150d",bg2:"#06402a",text:"#ffffff",accent:"#2ee6a8",row:"#07301f",muted:"#a9dcc6"},
+  {id:"royal-purple",name:"Royal Purple",bg:"#12042b",bg2:"#34106e",text:"#ffffff",accent:"#c4a1ff",row:"#24104d",muted:"#cdbcf0"},
+  {id:"sunset-orange",name:"Sunset Orange",bg:"#1c0a02",bg2:"#572106",text:"#ffffff",accent:"#ffb020",row:"#3d1a06",muted:"#f0c9a8"},
+  {id:"carbon-grey",name:"Carbon Grey",bg:"#0c0d10",bg2:"#2b2f36",text:"#ffffff",accent:"#c7d2de",row:"#1c1f24",muted:"#b8c0ca"},
+  {id:"light-clean",name:"Light Clean",bg:"#f7f3ea",bg2:"#e9e1cf",text:"#161616",accent:"#7a5c00",row:"#ffffff",muted:"#5c5546",headerText:"#ffffff"}
 ];
 function slotlistFileName(eventHeading){
   const slug=String(eventHeading||"").toLowerCase()
@@ -2193,7 +2242,10 @@ function currentTheme(){
       :"";
     const lum=parseInt(safeAccent.slice(1,3),16)*0.299+parseInt(safeAccent.slice(3,5),16)*0.587+parseInt(safeAccent.slice(5,7),16)*0.114;
     const textLum=parseInt(safeText.slice(1,3),16)*0.299+parseInt(safeText.slice(3,5),16)*0.587+parseInt(safeText.slice(5,7),16)*0.114;
-    return{id:"custom",name:"Custom",bg,text:safeText,accent:safeAccent,
+    const bgLight=contrastRatio("#000000",bg)>contrastRatio("#ffffff",bg);
+    return{id:"custom",name:"Custom",bg,
+      bg2:mixHex(bg,bgLight?"#000000":"#ffffff",bgLight?0.14:0.12),
+      text:safeText,accent:safeAccent,
       row:textLum>150?"rgba(0,0,0,0.58)":"rgba(255,255,255,0.82)",
       muted:safeText,headerText:lum>150?"#000000":"#ffffff"};
   }
@@ -2211,11 +2263,11 @@ function applyTheme(id){
 function renderThemeMini(){
   document.querySelectorAll("[data-theme-mini]").forEach(box=>{
     box.innerHTML='<span class="themeMiniLabel">Theme</span>';
-    const cards=SLOT_THEMES.concat([{id:"custom",name:"Custom",bg:"#101820",accent:"#ffd400"}]);
+    const cards=SLOT_THEMES.concat([{id:"custom",name:"Custom",bg:"#101820",bg2:"#243447",accent:"#ffd400"}]);
     for(const t of cards){
       const btn=document.createElement("button");
       btn.className="themeMiniBtn"+(selectedThemeId===t.id?" selected":"");
-      btn.innerHTML='<span class="dot" style="background:'+t.bg+';box-shadow:inset 0 0 0 3px '+t.accent+'"></span>'+esc(t.name);
+      btn.innerHTML='<span class="dot" style="background:linear-gradient(135deg,'+t.bg+','+(t.bg2||t.bg)+');box-shadow:inset 0 0 0 3px '+t.accent+'"></span>'+esc(t.name);
       btn.onclick=()=>{
         applyTheme(t.id);
         if(t.id==="custom")$("themeBox").scrollIntoView({behavior:"smooth"});
@@ -2229,17 +2281,40 @@ function renderThemeMini(){
   });
 }
 function renderThemeCards(){
+  /* Card ka preview asal download poster ka chhota roop hai — wahi
+     drawSlotlist, user ki apni headline/sub-headline (branding nahi),
+     uski verified teams ki pehli rows, naam ek line mein, ERROR
+     neeche right corner mein. Jo card mein dikhe wahi download hoga. */
   const grid=$("themeGrid");grid.innerHTML="";
-  const cards=SLOT_THEMES.concat([{id:"custom",name:"Custom",bg:"#101820",text:"#ffffff",accent:"#ffd400",row:"#1c2836",muted:"#bbbbbb"}]);
+  const h=headingValues();
+  const org=h.org||"Your Organisation";
+  const event=h.event||"Your Event";
+  const sample=(verifiedSlotTeams&&verifiedSlotTeams.length)
+    ?verifiedSlotTeams.slice(0,5)
+    :[{slot:7,name:"TEAM ALPHA"},{slot:8,name:"TEAM BRAVO"},
+      {slot:9,name:"TEAM CHARLIE"},{slot:10,name:"TEAM DELTA"},
+      {slot:11,name:"TEAM ECHO"}];
+  const cards=SLOT_THEMES.concat([{id:"custom",name:"Custom"}]);
   for(const t of cards){
     const btn=document.createElement("button");
     btn.className="themeCard"+(selectedThemeId===t.id?" selected":"");
-    btn.innerHTML='<div class="themePreview" style="background:'+t.bg+';color:'+t.text+'">'+
-      '<div class="tpOrg">BLACK RAVEN ESPORTS</div>'+
-      '<div class="tpEvent" style="color:'+t.accent+'">SLOT LIST</div>'+
-      '<div class="tpRow" style="background:'+t.row+'">05&nbsp;&nbsp;TEAM BLACKFLAG</div>'+
-      '<div class="tpRow" style="background:'+t.row+'">06&nbsp;&nbsp;PERVOP</div>'+
-      '<div class="tpError">ERROR</div></div>'+esc(t.name);
+    btn.setAttribute("aria-pressed",selectedThemeId===t.id?"true":"false");
+    if(selectedThemeId===t.id){
+      const tick=document.createElement("span");
+      tick.className="tpTick";tick.textContent="\u2713";
+      btn.appendChild(tick);
+    }
+    const canvas=document.createElement("canvas");
+    canvas.className="tpCanvas";
+    const size=slotlistLayout(sample.length,org,event);
+    canvas.width=size.width;canvas.height=size.height;
+    drawSlotlist(canvas.getContext("2d"),sample,org,event,
+      t.id==="custom"?currentTheme():t,
+      t.id==="custom"?customBgImage:null);
+    btn.appendChild(canvas);
+    const name=document.createElement("span");
+    name.className="tpName";name.textContent=t.name;
+    btn.appendChild(name);
     btn.onclick=()=>applyTheme(t.id);
     grid.appendChild(btn);
   }
@@ -2278,7 +2353,7 @@ $("customBgPhoto").addEventListener("change",async e=>{
 $("customBgRemoveBtn").onclick=()=>{
   customBgImage=null;
   $("customBgRemoveBtn").style.display="none";
-  renderAllPreviews();
+  renderThemeCards();renderAllPreviews();
   saveVerifiedState();updateCarryBox();
 };
 $("slotDownloadBtn").onclick=()=>{
@@ -2327,8 +2402,8 @@ function renderHeadings(){
   $("slotOrgPreview").textContent=h.org;
   $("slotEventPreview").textContent=h.event;
 }
-$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
-$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
+$("orgNameInput").addEventListener("input",()=>{renderHeadings();renderThemeCards();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
+$("eventHeadingInput").addEventListener("input",()=>{renderHeadings();renderThemeCards();renderSlotPreview();renderPtPreview();renderFraggerPreview();renderOverallPreview();saveVerifiedState();updateCarryBox();});
 renderHeadings();
 
 /* PT preview bhi usi theme mein jo slotlist ke liye chuna tha */
@@ -3084,6 +3159,7 @@ $("slotVerifiedBtn").onclick=()=>{
   /* Verified list save kar lo — PT mein yahi chalegi, dobara slotlist
      nahi banegi. Headline/theme badle to save update hota rahega. */
   saveVerifiedState();
+  renderThemeCards();
   $("slotVerifyStatus").textContent=currentMode==="slotlist"
     ?"Verified — "+verifiedSlotTeams.length+" teams confirmed. Add a headline, choose a theme and download."
     :"Verified — "+verifiedSlotTeams.length+" teams confirmed. Check and confirm the lobby, then generate from the result screenshots.";
